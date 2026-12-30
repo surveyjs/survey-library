@@ -449,6 +449,16 @@ describe("Expressions", () => {
     (<any>values).d1 = undefined;
     expect(runner.runValues(values), "a value is undefined").toBeNull();
   });
+  test("Comparing a date with a string does not change the date", () => {
+    const createStart = () => new Date(2026, 11, 30, 14, 35, 20, 123);
+    ["=", "<>", ">", "<", ">=", "<="].forEach(op => {
+      ["{start} " + op + " '2026-12-30'", "'2026-12-30' " + op + " {start}"].forEach(expression => {
+        const values = { start: createStart() };
+        new ConditionRunner(expression).runValues(values);
+        expect(values.start, expression).toEqual(createStart());
+      });
+    });
+  });
   test("Run dateDiff by hours", () => {
     const runner = new ExpressionRunner("dateDiff({d1}, {d2}, 'hours')");
     const d1 = new Date("2021-02-02");

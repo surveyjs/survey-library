@@ -67,6 +67,7 @@ interface ITriggerExpressionInfo {
 export class QuestionValueGetterContext implements IValueGetterContext {
   constructor (protected question: Question) {}
   public getObj(): Base { return this.question; }
+  public get readsPanel(): boolean { return true; }
   public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
     const path = params.path;
     const index = params.index;
@@ -219,9 +220,9 @@ export interface IVerifyDataContext {
   // The issue is dropped when one with the same type and segments is already in the list: two
   // questions that share a valueName walk the same value and can find the same thing.
   addIssue(type: DataIssueType, lastSegment: string | number | undefined, value: any, question: Question, expressionResult?: any): void;
-  // Runs func with an empty segment stack and restores the stack after it: the walk into an element
-  // whose values are root keys of the survey data (NestedElementLocation "root").
-  runWithEmptySegments(func: () => void): void;
+  // Runs func without the last segment, the container question's own, and restores the stack after it: the walk
+  // into an element whose values are stored next to the container's value (NestedElementLocation "sibling").
+  runAtSiblingLocation(func: () => void): void;
 }
 
 // The questions of a nested element: a question, or the questions of a panel at any depth.
@@ -252,9 +253,9 @@ export type NestedElementLocation =
   // The element holds the container's own value and adds no key: the content question of a custom
   // question (its getDataSegment() is undefined).
   | "same"
-  // The value is a root key of the survey data: the questions of a choice panel, whose panel is bound
-  // to the survey (ChoiceItem.setPanelSurvey). Addressed from an empty segment stack.
-  | "root";
+  // The value is stored next to the container's value, in the survey data or in the same record: the questions
+  // of a choice panel (ChoiceItem.setPanelSurvey). Addressed without the container's own segment.
+  | "sibling";
 export interface INestedElementInfo {
   element: Question | PanelModel;
   role: NestedElementRole;
@@ -299,8 +300,8 @@ class VerifyDataContext implements IVerifyDataContext {
   public popSegment(): void {
     this.segmentsScope.value.pop();
   }
-  public runWithEmptySegments(func: () => void): void {
-    this.segmentsScope.run([], func);
+  public runAtSiblingLocation(func: () => void): void {
+    this.segmentsScope.run(this.segmentsScope.value.slice(0, -1), func);
   }
   public addIssue(type: DataIssueType, lastSegment: string | number | undefined, value: any, question: Question, expressionResult?: any): void {
     if (this.stopOnFirst && this.hasIssues) return;
@@ -896,6 +897,8 @@ export class Question extends SurveyElement<Question>
   }
   // The elements inside the choices, of the created choice panels only
   public getChoiceElements(): Array<IElement> { return []; }
+  // The questions inside the choices, at any depth: they store in the container of this question, next to its answer
+  public getChoiceQuestions(): Array<Question> { return []; }
   protected getPageVisibleIndex(): number { return (<any>this.page)?.visibleIndex || -1; }
   public delete(doDispose: boolean = true): void {
     this.removeFromParent();
@@ -1163,7 +1166,12 @@ export class Question extends SurveyElement<Question>
     if (runner.hasFunction(true)) return "func";
     const vars = runner.getVariables();
     if ((!Array.isArray(vars) || vars.length === 0)) return "const";
-    return this.getChangedKeys(keys).isAnyChanged(vars, undefined, runner.getVariablesInfo()) ? "var" : "";
+    return this.getChangedKeys(keys).isAnyChanged(vars, undefined, runner.getVariablesInfo(), this) ? "var" : "";
+  }
+  // The panel that {panel.x} reads, if the survey stores its answers. None for a page (a panel in the single-page mode only) and
+  // for a question that can't read the name, as a matrix: its trigger would run on an empty value and erase the answer.
+  protected getPanelToRead(): PanelModelBase {
+    return (<any>this.data)?.isSurvey && this.parent?.isPanel && this.parent.getType() !== "page" && this.getValueGetterContext()["readsPanel"] ? <any>this.parent : undefined;
   }
   // {self} in the question's own expression (visibleIf: "{self} = 1") reads the question's value, but the
   // value-change keys hold value names: the question's own one, or its container's inside a dynamic panel,
@@ -3483,6 +3491,12 @@ export class Question extends SurveyElement<Question>
     const data: any = this.data;
     return !!data && data.isQuestion === true && data.contentQuestion === this ? <Question>data : undefined;
   }
+  // What binds a question to the container that stores its answer: the survey, a record or a composite. A content
+  // question stores in its wrapper; the questions of its choice panels store next to the wrapper's answer.
+  public get containerSurveyImpl(): ISurveyImpl {
+    const wrapper = this.getCustomQuestionWrapper();
+    return !!wrapper ? wrapper.containerSurveyImpl : this.surveyImpl;
+  }
   // The findings about the value of this question alone: its shape, its own choices, the keys of
   // its value that nobody owns. It never walks into the nested instances: in validate() a nested
   // cell reports its own error on itself and the container must not get a second error for it.
@@ -3504,8 +3518,8 @@ export class Question extends SurveyElement<Question>
     this.forEachNestedElement(info => {
       if (info.role === "total") return;
       const element = info.element;
-      if (info.location === "root") {
-        context.runWithEmptySegments(() => element.verifyDataCore(context));
+      if (info.location === "sibling") {
+        context.runAtSiblingLocation(() => element.verifyDataCore(context));
         return;
       }
       // "same" needs no branch: its segment is undefined and so is its getDataSegment().

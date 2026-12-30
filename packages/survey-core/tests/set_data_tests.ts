@@ -835,7 +835,7 @@ describe("setData: choice panels", () => {
     elements: [{ type: "text", name: "n", inputType: "number" }, { type: "dropdown", name: "inner", choices: ["x"] }]
   };
   const checkboxJson = { elements: [{ type: "checkbox", name: "q", choices: [choicePanel, "b"] }] };
-  test("Verification reaches the questions of choice panels, at their root keys", () => {
+  test("Verification reaches the questions of choice panels, next to the select question's key", () => {
     const survey = createSurvey(checkboxJson);
     const issues = survey.setData({ q: ["a"], inner: "z", n: "bad" });
     // inner and n are known root keys, not unknownProperty issues.
@@ -854,17 +854,14 @@ describe("setData: choice panels", () => {
       { type: "invalidChoiceValue", path: "inner", value: "z" }
     ]);
   });
-  test("A choice panel inside a dynamic panel item reports at a root path", () => {
+  test("A choice panel inside a dynamic panel item reports inside the item's record", () => {
     const survey = createSurvey({
       elements: [{ type: "paneldynamic", name: "pd", templateElements: [{ type: "checkbox", name: "c", choices: [choicePanel] }] }]
     });
-    /* The panel writes to the root keys, and the select question loads its questions from the item's
-       record: the item reports the keys it does not know, and the questions report at the root. */
+    // The item knows the keys of the choice panel's questions: they are stored in its record (Issue#12661).
     expect(shortIssues(survey.setData({ pd: [{ c: ["a"], inner: "z", n: "bad" }] }))).toEqual([
-      { type: "unknownProperty", path: "pd[0].inner", value: "z" },
-      { type: "unknownProperty", path: "pd[0].n", value: "bad" },
-      { type: "invalidValueType", path: "n", value: "bad" },
-      { type: "invalidChoiceValue", path: "inner", value: "z" }
+      { type: "invalidValueType", path: "pd[0].n", value: "bad" },
+      { type: "invalidChoiceValue", path: "pd[0].inner", value: "z" }
     ]);
   });
 });

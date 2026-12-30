@@ -1,4 +1,5 @@
 import type { Question } from "../question";
+import { withChoiceQuestions } from "./data-questions";
 
 // The questions stored under a value name, in the given order. As in the survey, an exact name wins over one that
 // differs in letter case only.
@@ -9,10 +10,11 @@ export function findQuestionsByValueName(questions: Array<Question>, valueName: 
   return questions.filter(q => q.getValueName().toLowerCase() === name);
 }
 // The same over a list that doesn't change, for a record's value reads ({panel.x}). A single any-case hit isn't checked again.
+// The questions inside the choices of the list's questions are found too, as the survey finds them.
 export class ValueNameIndex {
   private lists = new Map<string, Array<Question>>();
   constructor(public questions: Array<Question>) {
-    questions.forEach(q => {
+    withChoiceQuestions(questions).forEach(q => {
       const name = q.getValueName().toLowerCase();
       const list = this.lists.get(name);
       if (!!list) list.push(q);

@@ -1,4 +1,4 @@
-import { pushDataToQuestions } from "./data/data-questions";
+import { pushDataToQuestions, withChoiceQuestions } from "./data/data-questions";
 import { ChangedKeys, getQuestionByPath } from "./conditions/conditionProcessValue";
 import { JsonObjectProperty, Serializer } from "./jsonobject";
 import { property, propertyArray } from "./decorators";
@@ -284,7 +284,10 @@ export class ChoiceItem extends ItemValue {
       if (!!survey) {
         pnl.name = "choicePanel_" + pnl.id;
         pnl.parent = <PanelModelBase>this.choiceOwner.parent;
-        pnl.setSurveyImpl(survey);
+        // The record that holds the select question holds the answers of its choice panels too. The template question
+        // of a matrix column has a survey and no container: its choice panels store nothing.
+        pnl.setSurveyImpl(this.ownerQuestion?.containerSurveyImpl ||
+          { getSurvey: () => survey, getSurveyData: () => null, getTextProcessor: () => null });
       }
     }
   }
@@ -426,6 +429,13 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   public getChoiceElements(): Array<IElement> {
     return this.supportElementsInChoice() ? getItemsElements(this.choices) : [];
   }
+  // Every created panel, showing or not: the questions of a hidden panel hold their values too
+  public getChoiceQuestions(): Array<Question> {
+    if (!this.supportElementsInChoice()) return [];
+    const res: Array<Question> = [];
+    this.choices.forEach(item => { if (!!item.createdPanel) res.push(...withChoiceQuestions(item.createdPanel.questions)); });
+    return res;
+  }
   /* Every choice panel that is created, empty ones included, as getPanels() and disposal see them. A
      panel is created by JSON elements or by reading item.panel, and it stays created after its last
      element is removed. The walk reads item.createdPanel, never item.panel: reading item.panel creates
@@ -435,7 +445,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     if (!this.supportElementsInChoice()) return;
     return this.choices.some((item) => {
       const panel = item.createdPanel;
-      return !!panel && visit({ element: panel, role: "choicePanel", segment: undefined, location: "root", visible: item.isPanelShowing });
+      return !!panel && visit({ element: panel, role: "choicePanel", segment: undefined, location: "sibling", visible: item.isPanelShowing });
     });
   }
   // A select question always lists itself, and the questions of its choice panels only with includeNested.
@@ -2328,8 +2338,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
         this.isUpdatingValueFromSurvey = false;
       }
     }
-    // Every created panel, showing or not: the questions of a hidden panel hold their values too. In a composite they keep them in the survey.
-    if (this.data && !(<any>this.data instanceof Question)) {
+    // A record and a composite push their data into these questions themselves
+    if ((<any>this.data)?.isSurvey) {
       pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(this.data, clearData));
     }
   }
@@ -2600,7 +2610,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     return Array.isArray(val) === (this.getValueType() === "array");
   }
   /* The answer only. The questions of the choice panels are cleaned by clearIncorrectValues() after it,
-     even when the answer had a wrong shape: they store at the root. The question's own clean-ups below call
+     even when the answer had a wrong shape: they store next to it. The question's own clean-ups below call
      this one and keep their scope. */
   protected clearIncorrectOwnValue(): void {
     if (!this.isEmpty() && !this.isValueShapeCorrect(this.value)) {

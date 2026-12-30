@@ -3417,7 +3417,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (items[i].isRunningValidators()) return false;
       // The same for a condition of the object itself: a panel's visibleIf or a nested panel's.
       if (items[i].isAsyncConditionRunning()) return false;
-      const questions = items[i].questions;
+      const questions = items[i].builtQuestions;
       for (let j = 0; j < questions.length; j++) {
         /* An async expression or condition still running (an expression cell, a visibleIf): its result
            would land in the record the question shows when it arrives, and the question would start no
@@ -5419,7 +5419,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    this.updateQuestionsFromRecord(this.questions, record);
+    this.updateQuestionsFromRecord(this.builtQuestions, record);
     this.onRecordChanged();
   }
   /* The record changed: assigned from outside the item or written by one of its questions. What a survey
@@ -5444,8 +5444,9 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     this.runSettingValue((): void => {
       // Every question drops the old record before any takes the new one: a question filled first would
       // otherwise follow another that still shows the old record, and that one's reset would clear it.
-      this.questions.forEach(q => q["resetForAnotherRecord"]());
-      this.updateQuestionsFromRecord(this.questions, record);
+      const questions = this.builtQuestions;
+      questions.forEach(q => q["resetForAnotherRecord"]());
+      this.updateQuestionsFromRecord(questions, record);
     });
   }
   // An async condition of the object itself (not of its questions) is still running: its result would land in another record.
@@ -5456,7 +5457,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public getUnstoredFields(record: any): any {
     let res: any;
     const take = (key: string, val: any): void => { if (this.isFieldUnstored(record, key, val)) (res = res || {})[key] = val; };
-    this.questions.forEach((question: Question): void => {
+    this.builtQuestions.forEach((question: Question): void => {
       const valueName = question.getValueName();
       const comment = question.getPropertyValue("comment");
       if (!Helpers.isValueEmpty(question.value)) take(valueName, Helpers.getUnbindValue(question.value));
@@ -5489,14 +5490,17 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
 
   public abstract get questions(): Array<Question>;
+  /* The questions that exist. A cell of a matrix in view mode may be shown as text: it has no question
+     until something reads it. The walks that only tell the questions about a change use this list. */
+  public get builtQuestions(): Array<Question> { return this.questions; }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
+    this.builtQuestions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */
   public onAnyValueChanged(name: string, questionName: string): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       questions[i].onAnyValueChanged(name, questionName);
     }
@@ -5512,7 +5516,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      errors: the walk runs on every value change while the owner holds an error. */
   public getAllErrors(): Array<SurveyError> {
     let res: Array<SurveyError> = [];
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       const errors = questions[i].getAllErrors();
       if (errors && errors.length > 0 && questions[i].isVisibleInSurvey) {
@@ -5522,21 +5526,21 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return res;
   }
   public isRunningValidators(): boolean {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       if (questions[i].isRunningValidators) return true;
     }
     return false;
   }
   public clearErrors(): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       questions[i].clearErrors();
     }
   }
 
   protected runTriggersOnSetValue(name: string, newValue: any): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     const commentOf = Helpers.getNameOfCommentKey(name);
     if (commentOf !== undefined) {
       name = commentOf;

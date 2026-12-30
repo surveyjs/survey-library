@@ -12,6 +12,7 @@ import type { PopupModel } from "../popup";
 import type { ItemValue } from "../itemvalue";
 import type { ISurveyRuntimeSettings } from "../survey-settings";
 import type { PropertyDefaultsLayer } from "../survey-property-defaults";
+import type { IElementIdOwner } from "../survey-id-generator";
 import type {
   ISurveyElementLifecycle,
   ISurveyFileCallbacks,
@@ -77,7 +78,7 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   ISurveyElementLifecycle, ISurveyFileCallbacks, ISurveyMatrixCallbacks,
   ISurveyDynamicPanelCallbacks, ISurveyDataSourceCallbacks, ISurveyFilterCallbacks, ISurveyChoiceCallbacks, ISurveyCssCallbacks,
   ISurveyAfterRenderCallbacks, ISurveyTitleSettings, ISurveyValidation,
-  ISurveySingleInput {
+  ISurveySingleInput, IElementIdOwner {
 
   //#region Page & navigation
   currentPage: IPage;
@@ -89,9 +90,6 @@ export interface ISurvey extends ITextProcessor, ISurveyErrorOwner,
   locEditText: LocalizableString;
   //#endregion
 
-  //#region Rendered ids
-  getElementId(id: string): string;
-  //#endregion
   //#region Settings
   // The survey's effective runtime settings (SurveyModel.runtimeSettings)
   readonly runtimeSettings: ISurveyRuntimeSettings;

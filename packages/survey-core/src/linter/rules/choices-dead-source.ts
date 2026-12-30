@@ -1,8 +1,9 @@
 import { Serializer } from "survey-core";
 import { ExpressionNameFixer } from "../name-fixer";
 import { ILintRule, LintContext } from "../rule";
-import { nameCandidates, resolveCarryForwardSource } from "../expression-utils";
+import { classifyRef, isUsableRef, nameCandidates, resolveCarryForwardSource } from "../expression-utils";
 import { getEffectiveType } from "../symbols";
+import { isComponentType } from "../metadata";
 import { SurveyLintFixReasons, SurveyLintReasons } from "../reasons";
 import { setFix } from "../fix-utils";
 import { getItemFields } from "../record-fields";
@@ -25,6 +26,11 @@ export const choicesDeadSourceRule: ILintRule = {
       const sourceName = info.carryForwardFrom;
       const resolved = resolveCarryForwardSource(sourceName, record, ctx.index);
       const source = resolved.source;
+      // The runtime also takes a path into a component ("address.langs", "panel.address.langs"), and no other path
+      const ref = classifyRef(sourceName, { owner: record, scope: record.scope || [] }, ctx.index, ctx.options);
+      const root = isUsableRef(ref) && ref.scopePrefix === resolved.scopePrefix ? ref.resolvedTo : undefined;
+      if (!source && !!root && sourceName.indexOf("[") < 0 &&
+        (root.isUnknownType || !!root.componentDef || isComponentType(getEffectiveType(root)))) return;
       if (!source || (source.kind !== "question" && source.kind !== "column")) {
         const sourceSuggestion = ExpressionNameFixer.getClosestNames(sourceName, resolved.candidates ||
           nameCandidates(ctx.index, ctx.options, { accepts: rec => rec.kind === "question" }), 1)[0];

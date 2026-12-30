@@ -181,6 +181,10 @@ export class ValueGetter {
     return parseValuePath(name);
   }
 }
+// The question a path of data keys leads to ("address.city"), found as an expression finds it. A name without dots is not a path.
+export function getQuestionByPath(path: string, context: IValueGetterContext): IQuestion {
+  return typeof path === "string" && path.indexOf(".") > 0 ? new ValueGetter().getValueInfo({ name: path, context: context }).question : undefined;
+}
 // Parses the names. ValueGetter keeps no state, so one is shared by every check.
 let nameParser: ValueGetter;
 function getNameParser(): ValueGetter {

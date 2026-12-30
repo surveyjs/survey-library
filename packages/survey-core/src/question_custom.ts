@@ -1193,7 +1193,8 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
   public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
     const cq = <QuestionCompositeModel>this.question;
     const path = params.path;
-    if (path.length > 0 && (path.length > 1 || !params.isRoot)) {
+    // A content question may ask while the content panel is being created
+    if (!!cq.contentPanel && path.length > 0 && (path.length > 1 || !params.isRoot)) {
       const isCompPrefix = path[0].name === settings.expressionVariables.composite;
       if (isCompPrefix) {
         path.shift();

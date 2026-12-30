@@ -12,8 +12,10 @@ import { _setIsTouch } from "../src/utils/devices";
 import { PopupModel } from "../src/popup";
 import { setOldTheme } from "./oldTheme";
 import { QuestionMatrixDynamicModel } from "../src/question_matrixdynamic";
+import "../src/question_dropdown";
+import "../src/question_paneldynamic";
 
-import { describe, test, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, test, expect, vi } from "vitest";
 test("check allowhover class in design mode", () => {
   const config = {
     elements: [
@@ -2138,6 +2140,38 @@ test("supportAutoAdvance on Enter, bug#11845", () => {
   } finally {
     settings.autoAdvanceDelay = prevDelay;
   }
+});
+
+// The rating asks for itself, as other questions do: the survey must not advance for another question found by the name
+describe("Enter on the selected rating item advances only for the first question on the value name", () => {
+  const prevDelay = settings.autoAdvanceDelay;
+  beforeEach(() => { settings.autoAdvanceDelay = 0; });
+  afterEach(() => { settings.autoAdvanceDelay = prevDelay; });
+  const dropdown = (extra?: any): any => Object.assign({ type: "dropdown", name: "q1", choices: [1, 2, 3] }, extra);
+  const rating = (extra?: any): any => Object.assign({ type: "rating", name: "q2" }, extra);
+  const getPageNoAfterEnter = (elements: Array<any>, data: any, getRating: (survey: SurveyModel) => any): number => {
+    const survey = new SurveyModel({ autoAdvanceEnabled: true, pages: [{ elements }, { elements: [{ type: "text", name: "last" }] }] });
+    survey.data = data;
+    const question = getRating(survey);
+    expect(question.getType(), "the rating is found").toBe("rating");
+    expect(question.value, "the item is selected").toBe(2);
+    question.onKeyDown({ key: "Enter", target: { value: "2" }, preventDefault: () => {} });
+    expect(survey.data, "the answers are the same").toEqual(data);
+    return survey.currentPageNo;
+  };
+  test("the rating is the first one on a shared valueName", () => {
+    const elements = [rating({ valueName: "v" }), dropdown({ valueName: "v" })];
+    expect(getPageNoAfterEnter(elements, { v: 2 }, survey => survey.getQuestionByName("q2"))).toBe(1);
+  });
+  test("a dropdown is the first one on a shared valueName", () => {
+    const elements = [dropdown({ valueName: "v" }), rating({ valueName: "v" })];
+    expect(getPageNoAfterEnter(elements, { v: 2 }, survey => survey.getQuestionByName("q2"))).toBe(0);
+  });
+  test("a rating in a dynamic panel has the name of a dropdown outside of it", () => {
+    const elements = [dropdown(), { type: "paneldynamic", name: "panel", templateElements: [rating({ name: "q1" })] }];
+    expect(getPageNoAfterEnter(elements, { q1: 1, panel: [{ q1: 2 }] },
+      survey => (<any>survey.getQuestionByName("panel")).panels[0].getQuestionByName("q1"))).toBe(0);
+  });
 });
 
 function createRatingKeyEvent(key: string, extra: any = {}): any {

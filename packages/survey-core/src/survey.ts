@@ -3695,7 +3695,7 @@ export class SurveyModel extends SurveyElementCore
     changedKeys.forEach((key: string): void => { locStrKeys[key] = this.dataScope.get(key); });
     this.getAllQuestions().forEach(q => {
       const valName = q.getValueName();
-      if (changedKeys.has(valName) || changedKeys.has(Helpers.getCommentKey(valName))) q.updateFromSurvey(this);
+      if (changedKeys.has(valName) || changedKeys.has(Helpers.getCommentKey(valName))) q.updateFromSurvey(this.getDataOf(q));
     });
     this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(locStrKeys));
     // Called from code that runs inside a conditions pass (a custom function): ask for one more pass,
@@ -3818,7 +3818,7 @@ export class SurveyModel extends SurveyElementCore
       this.settingDataScope.run(() => {
         // Sync every question before notifying any: a ranking with choicesFromQuestion drops, in onSurveyValueChanged,
         // the items its source does not hold yet
-        pushDataToQuestions(this.getAllQuestions(), q => q.updateFromSurvey(this, clearData));
+        pushDataToQuestions(this.getAllQuestions(), q => q.updateFromSurvey(this.getDataOf(q), clearData));
         this.notifyAllQuestionsOnValueChanged();
         // The previous data is gone (assignData resets it first), so which names changed is unknown
         this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(undefined));
@@ -3828,7 +3828,7 @@ export class SurveyModel extends SurveyElementCore
       // Again after the conditions pass, which can change what a loaded value is read against: a select with
       // showOtherItem gets a choice its choicesFromQuestion source holds or shows only now, not "other" text (#4323),
       // and a slider checks the value against the min and max its expressions give
-      this.getAllQuestions().forEach(q => q.updateFromSurvey(this, clearData));
+      this.getAllQuestions().forEach(q => q.updateFromSurvey(this.getDataOf(q), clearData));
       // The held survey triggers and onValueChanged see the values the pass has calculated. They run while
       // isSettingData() is true, as they did when they ran at the write.
       // A held notification is dropped before it runs, so a handler that writes its name again is notified at once.
@@ -6058,7 +6058,7 @@ export class SurveyModel extends SurveyElementCore
       for (var i = 0; i < questions.length; i++) {
         var question = questions[i];
         if (!question.visible) continue;
-        var value = this.getValue(question.getValueName());
+        var value = this.getDataOf(question).getValue(question.getValueName());
         if (!this.isValueEmpty(value))
           options.data[question.getValueName()] = value;
       }
@@ -7531,13 +7531,10 @@ export class SurveyModel extends SurveyElementCore
     }
     return res;
   }
+  // What holds the question's answer. A removed page's questions have no data, but the single page can still list them.
+  private getDataOf(q: Question): ISurveyData { return q.data || this; }
   private notifyAllQuestionsOnValueChanged() {
-    var questions = this.getAllQuestions();
-    for (var i: number = 0; i < questions.length; i++) {
-      questions[i].onSurveyValueChanged(
-        this.getValue(questions[i].getValueName())
-      );
-    }
+    this.getAllQuestions().forEach(q => q.onSurveyValueChanged(this.getDataOf(q).getValue(q.getValueName())));
   }
   private checkOnPageTriggers(isOnComplete: boolean) {
     this.checkTriggers(this.getTriggerKeys(this.getCurrentPageQuestions(true)), true, isOnComplete);
@@ -7562,7 +7559,7 @@ export class SurveyModel extends SurveyElementCore
       var question = questions[i];
       var name = question.getValueName();
       if (Object.prototype.hasOwnProperty.call(values, name)) continue;
-      values[name] = this.getValue(name);
+      values[name] = this.getDataOf(question).getValue(name);
     }
     this.addCalculatedValuesIntoFilteredValues(values);
     return values;

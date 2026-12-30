@@ -2549,7 +2549,7 @@ export class Question extends SurveyElement<Question>
     if (!this.data || !this.isKeepingEmptyValues() || !this.canSetValueToSurvey()) return;
     const val = this.getStoredValue();
     if (val === undefined || !this.isValueEmpty(val)) return;
-    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this);
   }
   protected isKeepingEmptyValues(): boolean {
     return !!this.survey && !!this.survey.runtimeSettings.keepEmptyValues;
@@ -3593,7 +3593,7 @@ export class Question extends SurveyElement<Question>
   }
   protected clearIncorrectValueInData(): void {
     if (!this.hasIncorrectValueInData()) return;
-    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this);
   }
   // Compares val with the question value (a value-change check, see Base.isTwoValueEquals).
   // Unlike isNewValueEqualsToValue, the same array/object instance counts as equal.
@@ -3645,7 +3645,7 @@ export class Question extends SurveyElement<Question>
     }
   }
   private setValueToDataCore(newValue: any): void {
-    this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this.name);
+    this.data.setValue(this.getValueName(), newValue, this.getDataLocNotification(), this.allowNotifyValueChanged, this);
   }
   // keepEmptyValues: false for a question whose empty value is never the respondent's own clear.
   protected canKeepEmptyValue(val?: any): boolean {
@@ -3678,11 +3678,7 @@ export class Question extends SurveyElement<Question>
   }
   protected setCommentIntoData(newValue: string): void {
     if (this.data != null) {
-      this.data.setComment(
-        this.getValueName(),
-        newValue,
-        this.getIsInputTextUpdate() ? "text" : false
-      );
+      this.data.setComment(this.getValueName(), newValue, this.getIsInputTextUpdate() ? "text" : false, this);
     }
   }
   protected getValidName(name: string): string {

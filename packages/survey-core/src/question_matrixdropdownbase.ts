@@ -36,6 +36,7 @@ import { IDataSourceField } from "./data-source/data-source-interfaces";
 import { addFilterRecordKey, collectFilterFields, collectFilterRecordKeys, IDataSourceFilterField, IFilterRecordKeys, isFilterRecordKeyExcluded, isRecordFieldName } from "./data-source/data-source-filter-fields";
 import { LocalDataSource, RowsDataSource } from "./data-source/data-sources";
 import { createIndexes, isRecordEmpty } from "./data-source/data-source-records";
+import { getQuestionsValue, withChoiceQuestions } from "./data/data-questions";
 import { findQuestionsByValueName, ValueNameIndex } from "./data/value-name-index";
 import type { QuestionExpressionModel } from "./question_expression";
 
@@ -431,21 +432,9 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
       super.rebindToRecord(record);
     });
   }
-  /* What the row's questions hold, a cell before a detail question on the same value name. The comment is the one the
-     question writes into its data: a select's other text kept in its value is not. */
+  // What the row's questions hold, a cell before a detail question on the same value name.
   public getQuestionsValue(): any {
-    const res: any = {};
-    this.questions.forEach(question => {
-      const valueName = question.getValueName();
-      if (!question.isEmpty() && !(valueName in res)) {
-        res[valueName] = question.value;
-      }
-      const comment = question.getPropertyValue("comment");
-      if (!!comment) {
-        res[Helpers.getCommentKey(valueName)] = comment;
-      }
-    });
-    return res;
+    return getQuestionsValue(this.storedQuestions);
   }
   // The row's value with a field a write is about to store; a record that is not an object is replaced by the write.
   public getValueWithField(fieldName: string, val: any): any {
@@ -531,7 +520,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
     this.creatingDetailPanelScope.run((): void => {
       this.detailPanelValue = this.data.buildRowDetailPanel(this);
       const record = this.getRecord();
-      this.detailPanelValue.questions.forEach((question: Question): void => this.fillQuestionFromStoredFields(question, record));
+      withChoiceQuestions(this.detailPanelValue.questions).forEach((question: Question): void => this.fillQuestionFromStoredFields(question, record));
     });
   }
   public getVariableName(): string {
@@ -591,7 +580,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   protected prepareRecordWrite(name: string, fieldName: string, newValue: any, isComment: boolean): { value: any, copy: any } {
     if (this.creatingDetailPanelScope.isActive) return undefined;
     const write = super.prepareRecordWrite(name, fieldName, newValue, isComment);
-    if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(this.getQuestionByName(name))) return undefined;
+    if (this.data.isValidateOnValueChanging && !this.validateCellQuestion(this.getWrittenQuestion(name))) return undefined;
     return write;
   }
   protected onRecordChanged(): void {
@@ -859,7 +848,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
         this.cells.push(cell);
         if (!cell.hasQuestion) return;
         // "Other" asks the questions that share the value about a choice its question lacks: that question is filled once they all exist.
-        waiting = waiting.concat(cell.question).filter(q => {
+        waiting = waiting.concat(withChoiceQuestions([cell.question])).filter(q => {
           const isWaiting = q["showOtherItem"] && !!q.valueName && columns.some((c, i) => i > index && (c.valueName || c.name) === q.valueName);
           if (!isWaiting)this.fillQuestionFromStoredFields(q, value);
           return isWaiting;

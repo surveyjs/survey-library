@@ -12,6 +12,32 @@ export function setDataQuestion(res: IValueGetterInfo, name: string, container: 
   res.obj = question;
   res.context = question.getValueGetterContext();
 }
+// The questions inside the choices of a container's questions.
+export function getChoiceQuestions(questions: Array<Question>): Array<Question> {
+  return [].concat(...questions.map(q => q.getChoiceQuestions()));
+}
+// The questions of a container and the ones inside their choices: they store in the same container.
+export function withChoiceQuestions(questions: Array<Question>): Array<Question> {
+  const res: Array<Question> = [];
+  questions.forEach(q => { res.push(q, ...q.getChoiceQuestions()); });
+  return res;
+}
+// What the questions hold by value name, the first question on a name wins. The comment is the one the question writes
+// into its data: a select's other text kept in its value is not.
+export function getQuestionsValue(questions: Array<Question>): any {
+  const res: any = {};
+  questions.forEach(question => {
+    const valueName = question.getValueName();
+    if (!question.isEmpty() && !(valueName in res)) {
+      res[valueName] = question.value;
+    }
+    const comment = question.getPropertyValue("comment");
+    if (!!comment) {
+      res[Helpers.getCommentKey(valueName)] = comment;
+    }
+  });
+  return res;
+}
 // A write by one of the questions on a value name: the others take a copy, since a checkbox puts "other" into the array it takes.
 export function updateSharedQuestions(questions: Array<Question>, value: any): void {
   questions.forEach(q => { if (!isDataValueEqual(q.value, value)) q.updateValueFromSurvey(q["getUnbindValue"](value)); });

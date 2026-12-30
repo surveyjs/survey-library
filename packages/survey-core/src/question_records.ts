@@ -14,7 +14,7 @@ import { DataScope } from "./data/data-scope";
 import { createHash, RecordDataStore } from "./data/data-store";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue, pushDataToQuestions, setDataQuestion, updateSharedQuestions } from "./data/data-questions";
+import { formatDataDisplayValue, getChoiceQuestions, pushDataToQuestions, setDataQuestion, updateSharedQuestions, withChoiceQuestions } from "./data/data-questions";
 import { ValueNameIndex } from "./data/value-name-index";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
@@ -5407,11 +5407,15 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected prepareRecordWrite(name: string, fieldName: string, newValue: any, isComment: boolean): { value: any, copy: any } {
     const val = !this.isValueChanged(fieldName, newValue) ? newValue :
       this.data["fireRecordEvent"](true, this, fieldName, newValue, this.getValue(fieldName));
-    const question = <Question>this.getQuestionByName(name);
+    const question = this.getWrittenQuestion(name);
     if (!!question && !isDataValueEqual(val, newValue)) {
       this.runSettingValue((): void => { if (isComment) question.comment = val; else question.value = val; });
     }
     return { value: val, copy: Helpers.getUnbindValue(val) };
+  }
+  // The question of a write: the item's own, or one inside its choices
+  protected getWrittenQuestion(name: string): Question {
+    return <Question>this.getQuestionByName(name) || getChoiceQuestions(this.builtQuestions).find(q => q.getValueName() === name);
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
@@ -5419,7 +5423,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    this.updateQuestionsFromRecord(this.builtQuestions, record);
+    this.updateQuestionsFromRecord(this.storedQuestions, record);
     this.onRecordChanged();
   }
   /* The record changed: assigned from outside the item or written by one of its questions. What a survey
@@ -5442,9 +5446,9 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      (Question.resetForAnotherRecord) and takes the new one by the push. The questions write nothing back. */
   public rebindToRecord(record: any): void {
     this.runSettingValue((): void => {
+      const questions = this.storedQuestions;
       // Every question drops the old record before any takes the new one: a question filled first would
       // otherwise follow another that still shows the old record, and that one's reset would clear it.
-      const questions = this.builtQuestions;
       questions.forEach(q => q["resetForAnotherRecord"]());
       this.updateQuestionsFromRecord(questions, record);
     });
@@ -5457,7 +5461,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public getUnstoredFields(record: any): any {
     let res: any;
     const take = (key: string, val: any): void => { if (this.isFieldUnstored(record, key, val)) (res = res || {})[key] = val; };
-    this.builtQuestions.forEach((question: Question): void => {
+    this.storedQuestions.forEach((question: Question): void => {
       const valueName = question.getValueName();
       const comment = question.getPropertyValue("comment");
       if (!Helpers.isValueEmpty(question.value)) take(valueName, Helpers.getUnbindValue(question.value));
@@ -5493,6 +5497,8 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The questions that exist. A cell of a matrix in view mode may be shown as text: it has no question
      until something reads it. The walks that only tell the questions about a change use this list. */
   public get builtQuestions(): Array<Question> { return this.questions; }
+  // The built questions that store in the record: the item's own and the ones inside their choices
+  protected get storedQuestions(): Array<Question> { return withChoiceQuestions(this.builtQuestions); }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
     this.builtQuestions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });

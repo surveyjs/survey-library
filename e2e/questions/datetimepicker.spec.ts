@@ -837,7 +837,7 @@ frameworks.forEach((framework) => {
       await expect(page.locator(".sd-datetimepicker__field-label").nth(1)).toHaveText("End");
       await expect(dateInput(page).nth(0)).toHaveAttribute("aria-labelledby", /_label/);
 
-      await initSurvey(page, framework, rangeQuestion({ startLabel: "Check-in", endLabel: "Check-out" }));
+      await initSurvey(page, framework, rangeQuestion({ rangeStartLabel: "Check-in", rangeEndLabel: "Check-out" }));
       await expect(page.locator(".sd-datetimepicker__field-label").nth(0)).toHaveText("Check-in");
       await expect(page.locator(".sd-datetimepicker__field-label").nth(1)).toHaveText("Check-out");
 
@@ -986,7 +986,7 @@ frameworks.forEach((framework) => {
     });
 
     test("titles a phone range sheet with both captions and then with the chosen dates", async ({ page }) => {
-      await initSurvey(page, framework, rangeQuestion({ startLabel: "Check-in", endLabel: "Check-out" }));
+      await initSurvey(page, framework, rangeQuestion({ rangeStartLabel: "Check-in", rangeEndLabel: "Check-out" }));
       await resizeToMobile(page);
       await openCalendar(page);
       const title = page.locator(".sv-popup--sheet .sv-popup__body-header-title");
@@ -995,7 +995,7 @@ frameworks.forEach((framework) => {
       await expect(title).toHaveText("11/09/2026 \u2013 Check-out");
       await page.locator(".sv-popup__close-button").click();
 
-      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours", startLabel: "Opens" }));
+      await initSurvey(page, framework, timeQuestion({ selectionMode: "range", title: "Hours", rangeStartLabel: "Opens" }));
       await resizeToMobile(page);
       await timeButton(page).nth(0).click();
       await expect(page.locator(".sv-popup--sheet .sv-popup__body-header-title")).toHaveText("Opens");

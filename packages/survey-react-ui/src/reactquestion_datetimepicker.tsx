@@ -77,9 +77,9 @@ export class SurveyQuestionDateTimePicker extends SurveyQuestionElementBase {
       return this.renderField(0, q.inputId, q.renderedPlaceholder);
     }
     return [
-      this.renderRangePart(0, q.startInputId, q.renderedStartPlaceholder, q.startLabelId, q.locStartLabel),
+      this.renderRangePart(0, q.startInputId, q.renderedStartPlaceholder, q.startLabelId, q.locRangeStartLabel),
       <span key="separator" className={q.cssClasses.rangeSeparator}>{q.rangeSeparatorText}</span>,
-      this.renderRangePart(1, q.endInputId, q.renderedEndPlaceholder, q.endLabelId, q.locEndLabel)
+      this.renderRangePart(1, q.endInputId, q.renderedEndPlaceholder, q.endLabelId, q.locRangeEndLabel)
     ];
   }
   protected renderElement(): React.JSX.Element {

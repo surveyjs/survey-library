@@ -699,7 +699,7 @@ describe("QuestionDateTimePickerModel", () => {
   });
 
   test("A phone sheet of a range field is titled by the field caption", () => {
-    const q = createQuestion({ pickerType: "time", selectionMode: "range", title: "Opening hours", startLabel: "Opens" });
+    const q = createQuestion({ pickerType: "time", selectionMode: "range", title: "Opening hours", rangeStartLabel: "Opens" });
     q.isMobile = true;
     q.togglePopup("start");
     expect(q.popupModel.title).toBe("Opens");
@@ -725,7 +725,7 @@ describe("QuestionDateTimePickerModel", () => {
 
   test("The phone sheet of a date range is titled by both captions, a chosen date replaces its caption", () => {
     const open = (field: string, value?: any, json: any = {}): QuestionDateTimePickerModel => {
-      const q = createQuestion({ selectionMode: "range", title: "Your stay", startLabel: "Check-in", ...json });
+      const q = createQuestion({ selectionMode: "range", title: "Your stay", rangeStartLabel: "Check-in", ...json });
       q.isMobile = true;
       if (!!value) q.value = value;
       q.togglePopup(field);
@@ -815,21 +815,21 @@ describe("QuestionDateTimePickerModel", () => {
 
   test("A range has Start and End captions that can be changed and serialized", () => {
     const q = createQuestion({ selectionMode: "range" });
-    expect(q.locStartLabel.renderedHtml).toBe("Start");
-    expect(q.locEndLabel.renderedHtml).toBe("End");
+    expect(q.locRangeStartLabel.renderedHtml).toBe("Start");
+    expect(q.locRangeEndLabel.renderedHtml).toBe("End");
     expect(q.showRangeLabels).toBe(true);
-    expect(q.toJSON().startLabel, "a default caption is not serialized").toBeUndefined();
+    expect(q.toJSON().rangeStartLabel, "a default caption is not serialized").toBeUndefined();
     expect(q.toJSON().showRangeLabels).toBeUndefined();
-    q.startLabel = "Check-in";
-    q.endLabel = "Check-out";
+    q.rangeStartLabel = "Check-in";
+    q.rangeEndLabel = "Check-out";
     q.showRangeLabels = false;
     const json = q.toJSON();
-    expect(json.startLabel).toBe("Check-in");
-    expect(json.endLabel).toBe("Check-out");
+    expect(json.rangeStartLabel).toBe("Check-in");
+    expect(json.rangeEndLabel).toBe("Check-out");
     expect(json.showRangeLabels).toBe(false);
     const copy = createQuestion(json);
-    expect(copy.locStartLabel.renderedHtml).toBe("Check-in");
-    expect(copy.locEndLabel.renderedHtml).toBe("Check-out");
+    expect(copy.locRangeStartLabel.renderedHtml).toBe("Check-in");
+    expect(copy.locRangeEndLabel.renderedHtml).toBe("Check-out");
     expect(copy.showRangeLabels).toBe(false);
   });
 
@@ -1964,19 +1964,19 @@ describe("QuestionDateTimePickerModel", () => {
     });
     try {
       const q = createQuestion({ selectionMode: "range", pickerType: "dateTime", timePattern: "HH:MM", timeStep: 30 });
-      expect(q.locStartLabel.renderedHtml).toBe("Start");
-      expect(q.locEndLabel.renderedHtml).toBe("End");
+      expect(q.locRangeStartLabel.renderedHtml).toBe("Start");
+      expect(q.locRangeEndLabel.renderedHtml).toBe("End");
       q.survey.locale = "xx";
-      expect(q.locStartLabel.renderedHtml).toBe("From");
-      expect(q.locEndLabel.renderedHtml).toBe("To");
+      expect(q.locRangeStartLabel.renderedHtml).toBe("From");
+      expect(q.locRangeEndLabel.renderedHtml).toBe("To");
       q.isMobile = true;
       q.popupModel.show();
       expect(q.dateTimeDateTabText).toBe("Day");
       expect(q.dateTimeTimeTabText).toBe("Hour");
       q.popupModel.hide();
       q.survey.locale = "";
-      expect(q.locStartLabel.renderedHtml).toBe("Start");
-      expect(q.locEndLabel.renderedHtml).toBe("End");
+      expect(q.locRangeStartLabel.renderedHtml).toBe("Start");
+      expect(q.locRangeEndLabel.renderedHtml).toBe("End");
     } finally {
       delete surveyLocalization.locales["xx"];
     }

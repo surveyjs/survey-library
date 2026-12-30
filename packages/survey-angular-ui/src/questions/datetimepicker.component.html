@@ -17,12 +17,12 @@
   </ng-container>
   <div *ngIf="model.isRange" [class]="model.cssClasses.fields">
     <div [class]="model.cssClasses.rangePart">
-      <label [attr.id]="model.startLabelId" [attr.for]="model.startInputId" [class]="model.getRangeLabelClass()" [model]="model.locStartLabel" sv-ng-string></label>
+      <label [attr.id]="model.startLabelId" [attr.for]="model.startInputId" [class]="model.getRangeLabelClass()" [model]="model.locRangeStartLabel" sv-ng-string></label>
       <ng-container *ngTemplateOutlet="field; context: { id: model.startInputId, placeholder: model.renderedStartPlaceholder, index: 0 }"></ng-container>
     </div>
     <span [class]="model.cssClasses.rangeSeparator">{{ model.rangeSeparatorText }}</span>
     <div [class]="model.cssClasses.rangePart">
-      <label [attr.id]="model.endLabelId" [attr.for]="model.endInputId" [class]="model.getRangeLabelClass()" [model]="model.locEndLabel" sv-ng-string></label>
+      <label [attr.id]="model.endLabelId" [attr.for]="model.endInputId" [class]="model.getRangeLabelClass()" [model]="model.locRangeEndLabel" sv-ng-string></label>
       <ng-container *ngTemplateOutlet="field; context: { id: model.endInputId, placeholder: model.renderedEndPlaceholder, index: 1 }"></ng-container>
     </div>
   </div>

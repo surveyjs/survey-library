@@ -259,8 +259,8 @@ frameworks.forEach(framework => {
 
     test("Check mobile date range sheet header", async ({ page }) => {
       await initSurvey(page, framework, rangeQuestion({
-        startLabel: "Check-in",
-        endLabel: "Check-out",
+        rangeStartLabel: "Check-in",
+        rangeEndLabel: "Check-out",
         description: "Choose the start and the end."
       }));
       await resizeToMobile(page);

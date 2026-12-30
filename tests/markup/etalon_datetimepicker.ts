@@ -38,7 +38,7 @@ registerMarkupTests(
     {
       name: "Date-time picker: Range with hidden captions",
       json: {
-        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", showRangeLabels: false, startLabel: "Check-in", title: "Stay" }]
+        elements: [{ name: "name", type: "datetimepicker", selectionMode: "range", showRangeLabels: false, rangeStartLabel: "Check-in", title: "Stay" }]
       },
       snapshot: "datetimepicker-range-captions-hidden",
     },

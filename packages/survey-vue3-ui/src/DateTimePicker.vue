@@ -80,8 +80,8 @@ const fields = computed(() => {
     return [{ id: question.inputId, placeholder: question.renderedPlaceholder, labelId: undefined as string | undefined, locLabel: undefined as any }];
   }
   return [
-    { id: question.startInputId, placeholder: question.renderedStartPlaceholder, labelId: question.startLabelId, locLabel: question.locStartLabel },
-    { id: question.endInputId, placeholder: question.renderedEndPlaceholder, labelId: question.endLabelId, locLabel: question.locEndLabel }
+    { id: question.startInputId, placeholder: question.renderedStartPlaceholder, labelId: question.startLabelId, locLabel: question.locRangeStartLabel },
+    { id: question.endInputId, placeholder: question.renderedEndPlaceholder, labelId: question.endLabelId, locLabel: question.locRangeEndLabel }
   ];
 });
 

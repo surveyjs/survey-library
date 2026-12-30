@@ -177,24 +177,24 @@ export class QuestionDateTimePickerModel extends Question {
    * A localizable label for the start field in [range selection mode](#selectionMode).
    *
    * Default value: "Start" (in English)
-   * @see endLabel
+   * @see rangeEndLabel
    * @see rangeStartPlaceholder
    */
-  @property({ localizable: { defaultStr: "rangeStartLabel" } }) startLabel: string;
+  @property({ localizable: { defaultStr: "rangeStartLabel" } }) rangeStartLabel: string;
   /**
    * A localizable label for the end field in [range selection mode](#selectionMode).
    *
    * Default value: "End" (in English)
-   * @see startLabel
+   * @see rangeStartLabel
    * @see rangeEndPlaceholder
    */
-  @property({ localizable: { defaultStr: "rangeEndLabel" } }) endLabel: string;
+  @property({ localizable: { defaultStr: "rangeEndLabel" } }) rangeEndLabel: string;
   /**
    * Specifies whether to show labels above the start and end fields in [range selection mode](#selectionMode).
    *
    * Default value: `true`
-   * @see startLabel
-   * @see endLabel
+   * @see rangeStartLabel
+   * @see rangeEndLabel
    */
   @property({ defaultValue: true }) showRangeLabels: boolean;
   // A phone date and time sheet shows the calendar or the time, switched by the Date | Time tabs at the top.
@@ -616,7 +616,7 @@ export class QuestionDateTimePickerModel extends Question {
   }
   public getRangeInputAriaLabel(index: number): string {
     if (this.a11y_input_ariaLabelledBy) return null;
-    const label = (index === 0 ? this.locStartLabel : this.locEndLabel).renderedHtml;
+    const label = (index === 0 ? this.locRangeStartLabel : this.locRangeEndLabel).renderedHtml;
     return [this.a11y_input_ariaLabel, label].filter(text => !!text).join(", ");
   }
   public get rangeSeparatorText(): string {
@@ -746,7 +746,7 @@ export class QuestionDateTimePickerModel extends Question {
     return hasCaptions ? captions.join(" " + this.rangeSeparatorText + " ") : this.locTitle.renderedHtml;
   }
   private getRangeSheetCaptions(): Array<string> {
-    const captions = [this.locStartLabel.renderedHtml, this.locEndLabel.renderedHtml];
+    const captions = [this.locRangeStartLabel.renderedHtml, this.locRangeEndLabel.renderedHtml];
     if (this.hasSeparateFieldPopup) {
       const index = ["start", "end"].indexOf(this.openedPopupTarget);
       return index < 0 ? [] : [captions[index]];
@@ -2405,8 +2405,8 @@ Serializer.addClass(
     { name: "placeholder", serializationProperty: "locPlaceholder", dependsOn: "selectionMode", visibleIf: (obj: any) => !isRangeMode(obj) },
     { name: "rangeStartPlaceholder", serializationProperty: "locRangeStartPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
     { name: "rangeEndPlaceholder", serializationProperty: "locRangeEndPlaceholder", dependsOn: "selectionMode", visibleIf: isRangeMode },
-    { name: "startLabel", serializationProperty: "locStartLabel", dependsOn: "selectionMode", visibleIf: isRangeMode },
-    { name: "endLabel", serializationProperty: "locEndLabel", dependsOn: "selectionMode", visibleIf: isRangeMode },
+    { name: "rangeStartLabel", serializationProperty: "locRangeStartLabel", dependsOn: "selectionMode", visibleIf: isRangeMode },
+    { name: "rangeEndLabel", serializationProperty: "locRangeEndLabel", dependsOn: "selectionMode", visibleIf: isRangeMode },
     { name: "showRangeLabels:boolean", default: true, dependsOn: "selectionMode", visibleIf: isRangeMode },
     { name: "datePattern", dependsOn: "pickerType", visibleIf: isDateMode },
     {

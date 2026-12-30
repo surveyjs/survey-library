@@ -24,6 +24,23 @@ import { SurveyQuestionCommentValueItem } from "./reactquestion_comment";
 import { ReactElementFactory } from "./element-factory";
 import "./components/matrix/header-sort-button";
 
+function getCellWidthStyle(cell: QuestionMatrixDropdownRenderedCell): React.CSSProperties {
+  const res: React.CSSProperties = {};
+  if (!!cell.width) res.width = cell.width;
+  if (!!cell.minWidth) res.minWidth = cell.minWidth;
+  return res;
+}
+// The column title in a cell of a matrix on a phone.
+function renderResponsiveTitle(cell: QuestionMatrixDropdownRenderedCell): React.JSX.Element | null {
+  if (!cell.showResponsiveTitle) return null;
+  return (
+    <span className={cell.responsiveTitleCss}>
+      {SurveyElementBase.renderLocString(cell.responsiveLocTitle)}
+      <SurveyQuestionMatrixHeaderRequired column={cell.column} question={cell.matrix} />
+    </span>
+  );
+}
+
 class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMatrixDropdownModelBase, wrapCell: (cell: QuestionMatrixDropdownRenderedCell, element: React.JSX.Element, reason: string) => React.JSX.Element, creator: ISurveyCreator }, any> {
   protected get question() {
     return this.props.question;
@@ -50,13 +67,7 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
       // Keyed by the cell id, which a column header keeps across the rebuild a sort makes: the
       // focused sort button stays the same DOM node.
       const key = cell.id;
-      const columnStyle: any = {};
-      if (!!cell.width) {
-        columnStyle.width = cell.width;
-      }
-      if (!!cell.minWidth) {
-        columnStyle.minWidth = cell.minWidth;
-      }
+      const columnStyle = getCellWidthStyle(cell);
       const cellContent = this.renderCellContent(cell, "column-header", {});
       const header = cell.hasTitle ?
         <th className={cell.className} key={key} style={columnStyle} aria-sort={cell.ariaSort}> {cellContent} </th>
@@ -97,23 +108,23 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
     cssClasses: any,
     reason?: string
   ): React.JSX.Element {
-    const matrixrow: Array<React.JSX.Element> = [];
-    const cells = row.cells;
-
-    for (var i = 0; i < cells.length; i++) {
-      matrixrow.push(this.renderCell(cells[i], cssClasses, reason));
-    }
+    const renderCells = (): Array<React.JSX.Element> => row.cells.map(cell => this.renderCell(cell, cssClasses, reason));
     const key = "row" + keyValue;
 
+    // The cells of an errors row change without the table: the row makes them when it is rendered.
     return (
       <React.Fragment key={key}>
-        {(reason == "row-footer") ? <tr className={row.className}>{matrixrow}</tr> : <MatrixRow model={row} parentMatrix={this.question}>{matrixrow}</MatrixRow>}
+        {(reason == "row-footer") ? <tr className={row.className}>{renderCells()}</tr> :
+          <MatrixRow model={row} parentMatrix={this.question}>{row.isErrorsRow ? renderCells : renderCells()}</MatrixRow>}
       </React.Fragment>
     );
   }
 
   renderCell(cell: QuestionMatrixDropdownRenderedCell, cssClasses: any, reason?: string): React.JSX.Element {
     const key = "cell" + cell.id;
+    if (cell.isTextCell) {
+      return <SurveyQuestionMatrixTextCell key={key} cssClasses={cssClasses} cell={cell} creator={this.creator} reason={reason} />;
+    }
     if (cell.hasQuestion) {
       return (
         <SurveyQuestionMatrixDropdownCell
@@ -144,17 +155,11 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
       calcReason = cell.hasTitle ? "row-header" : "";
     }
     const cellContent = this.renderCellContent(cell, calcReason, cssClasses);
-    let cellStyle: any = null;
-    if (!!cell.width || !!cell.minWidth) {
-      cellStyle = {};
-      if (!!cell.width) cellStyle.width = cell.width;
-      if (!!cell.minWidth) cellStyle.minWidth = cell.minWidth;
-    }
     return (
       <td
         className={cell.className}
         key={key}
-        style={cellStyle}
+        style={getCellWidthStyle(cell)}
         colSpan={cell.colSpans}
         title={cell.getTitle()}
       >
@@ -168,12 +173,6 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
     cssClasses: any
   ): React.JSX.Element | null {
     let cellContent: React.JSX.Element | null = null;
-    let cellStyle: any = null;
-    if (!!cell.width || !!cell.minWidth) {
-      cellStyle = {};
-      if (!!cell.width) cellStyle.width = cell.width;
-      if (!!cell.minWidth) cellStyle.minWidth = cell.minWidth;
-    }
     if (cell.hasTitle) {
       reason = "row-header";
       const str = this.renderLocString(cell.locTitle);
@@ -328,6 +327,23 @@ class SurveyQuestionMatrixHeaderRequired extends ReactSurveyElement {
   }
 }
 
+// A cell of a matrix in view mode without a question. It renders the question once something creates it.
+class SurveyQuestionMatrixTextCell extends SurveyElementBase<{ cell: QuestionMatrixDropdownRenderedCell, cssClasses: any, creator: ISurveyCreator, reason?: string }, any> {
+  protected renderElement(): React.JSX.Element | null {
+    const cell = this.props.cell;
+    const text = cell.viewText;
+    if (text === undefined) return <SurveyQuestionMatrixDropdownCell {...this.props} />;
+    return (
+      <td className={cell.className} colSpan={cell.colSpans} title={cell.getTitle()} style={getCellWidthStyle(cell)}>
+        {renderResponsiveTitle(cell)}
+        <div className={cell.cellQuestionWrapperClassName}>
+          <div className={cell.matrix.viewModeCssClass}>{text}</div>
+        </div>
+      </td>
+    );
+  }
+}
+
 export class SurveyQuestionMatrixDropdownCell extends SurveyQuestionAndErrorsCell {
   constructor(props: any) {
     super(props);
@@ -371,14 +387,7 @@ export class SurveyQuestionMatrixDropdownCell extends SurveyQuestionAndErrorsCel
     );
   }
   protected getCellStyle(): any {
-    var res: any = super.getCellStyle();
-    if (!!this.cell.width || !!this.cell.minWidth) {
-      if (!res) res = {};
-      if (!!this.cell.width) res.width = this.cell.width;
-      if (!!this.cell.minWidth) res.minWidth = this.cell.minWidth;
-    }
-
-    return res;
+    return getCellWidthStyle(this.cell);
   }
 
   protected getHeaderText(): string {
@@ -392,11 +401,10 @@ export class SurveyQuestionMatrixDropdownCell extends SurveyQuestionAndErrorsCel
   }
   protected renderCellContent() {
     const content = super.renderCellContent();
-    const responsiveTitle = this.cell.showResponsiveTitle ? (<span className={this.cell.responsiveTitleCss}>{this.renderLocString(this.cell.responsiveLocTitle)}<SurveyQuestionMatrixHeaderRequired column={this.cell.column} question={this.cell.matrix} /></span>) : null;
     const errors = this.cell.matrix.isMobile ? <SurveyElementErrors element={this.cell.question} creator={this.props.creator} cssClasses={this.question.cssClasses}></SurveyElementErrors> : null;
     return <>
       {this.cell.matrix.getErrorLocation() === "top" ? errors : null }
-      {responsiveTitle}
+      {renderResponsiveTitle(this.cell)}
       {content}
       {this.cell.matrix.getErrorLocation() === "bottom" ? errors : null }
     </>;

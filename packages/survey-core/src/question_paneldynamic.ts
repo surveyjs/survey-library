@@ -1576,8 +1576,8 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
   public themeChanged(theme: ITheme): void {
     super.themeChanged(theme);
     (this.panelsCore || []).forEach(panel =>
-      panel.getQuestions(true).forEach(question => {
-        question.themeChanged(theme);
+      panel.questions.forEach(question => {
+        [question].concat(question.getBuiltNestedQuestions()).forEach(q => q.themeChanged(theme));
       })
     );
   }

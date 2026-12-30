@@ -5,17 +5,32 @@
     v-if="row.visible"
     ref="root"
   >
-    <SvComponent
-      :is="'survey-matrixdropdown-cell'"
-      :cell="cell"
-      :question="question"
-      v-for="cell in row.cells"
-      :key="row.id + '_' + cell.id"
-    />
+    <template v-for="cell in row.cells" :key="row.id + '_' + cell.id">
+      <td
+        v-if="cell.viewText !== undefined"
+        :class="cell.className"
+        :title="cell.getTitle()"
+        :style="{ width: cell.width, minWidth: cell.minWidth }"
+        :colspan="cell.colSpans"
+      >
+        <MatrixResponsiveTitle v-if="cell.showResponsiveTitle" :cell="cell" />
+        <div :class="cell.cellQuestionWrapperClassName">
+          <div :class="question.viewModeCssClass">{{ cell.viewText }}</div>
+        </div>
+      </td>
+      <SvComponent
+        v-else
+        :is="'survey-matrixdropdown-cell'"
+        :cell="cell"
+        :question="question"
+      />
+    </template>
   </tr>
 </template>
 <script lang="ts" setup>
+// A text cell is a plain td in the template, not a component: a matrix may have thousands of them.
 import SvComponent from "@/SvComponent.vue";
+import MatrixResponsiveTitle from "@/MatrixResponsiveTitle.vue";
 import type {
   QuestionMatrixDropdownRenderedRow,
   QuestionMatrixDropdownModel,

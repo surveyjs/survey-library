@@ -2892,7 +2892,7 @@ export class Question extends SurveyElement<Question>
     const correctAnswer = this.getCorrectAnswerValue();
     const ignoreOrder = this.getAnswerCorrectIgnoreOrder();
     // caseSensitive is left to the settings: the survey's own value, else the global one
-    const params = { ignoreOrder: ignoreOrder, trimStrings: true, settings: this.getSurveyRuntimeSettings() };
+    const params = { ignoreOrder: ignoreOrder, trimStrings: true, normalizeUnicode: true, settings: this.getSurveyRuntimeSettings() };
     if (!ignoreOrder || !Array.isArray(value) || !Array.isArray(correctAnswer)) return Helpers.checkIfValuesEqual(value, correctAnswer, params);
     if (value.length !== correctAnswer.length) return false;
     // Helpers ignores the order by sorting, and objects can't be sorted. Every item takes its own pair instead.

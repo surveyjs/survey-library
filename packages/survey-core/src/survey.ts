@@ -7381,19 +7381,22 @@ export class SurveyModel extends SurveyElementCore
         }
       }
     }
-    // Not every question that differs from the data: it may be on its way to write its value (a matrix writes its totals first)
-    const parts = this.getGroupedParts(valueName, newValue, oldValue);
-    const grouped = parts.map(part => part.question).filter(q => q !== question);
+    this.updateGroupedQuestions(valueName, newValue, oldValue, question);
+  }
+  // Not every question that differs from the data: it may be on its way to write its value (a matrix writes its totals first)
+  private updateGroupedQuestions(key: string, newValue: any, oldValue: any, writer: Question): void {
+    const parts = this.getGroupedParts(key, newValue, oldValue);
+    const questions = parts.map(part => part.question).filter(q => q !== writer);
     // The question that wrote takes a value or a comment that an onValueChanging handler changed. A write of a comment
     // leaves its value alone: the value may wait to be valid (checkErrorsMode "onValueChanging").
-    if (!!getAnswerGroup(question?.data)) {
-      const name = question.getValueName();
-      const part = parts.filter(part => part.question === question)[0];
-      if ((!part || part.isValueChanged) && !this.isTwoValueEquals(question.value, question.data.readValue(name))) {
-        grouped.push(question);
-      } else if (part?.isCommentChanged) question.updateCommentFromSurvey(question.data.getComment(name));
+    if (!!getAnswerGroup(writer?.data)) {
+      const name = writer.getValueName();
+      const written = parts.find(part => part.question === writer);
+      if ((!written || written.isValueChanged) && !this.isTwoValueEquals(writer.value, writer.data.readValue(name))) {
+        questions.push(writer);
+      } else if (written?.isCommentChanged) writer.updateCommentFromSurvey(writer.data.getComment(name));
     }
-    pushDataToQuestions(grouped, q => q.updateFromSurvey(q.data));
+    pushDataToQuestions(questions, q => q.updateFromSurvey(q.data));
   }
   private validateQuestionOnValueChanged(question: Question) {
     if (!!this.navigationPress) return;
@@ -8517,46 +8520,52 @@ export class SurveyModel extends SurveyElementCore
     }
     const group = getAnswerGroup((<Question>holder)?.data);
     const stored = !!name ? this.dataScope.get(name) : undefined;
-    // A handler below may write another question of the group
-    const merge = (value: any): any => !!group && this.dataScope.get(name) !== stored ? group.applyChanges(value, stored, this.dataScope.get(name)) : value;
-    var newValue = newQuestionValue;
+    let newValue = newQuestionValue;
     if (allowNotifyValueChanged) {
-      newValue = merge(this.questionOnValueChanging(name, newQuestionValue, this.getWriter(question) || this.getQuestionByValueName(name)));
+      newValue = this.questionOnValueChanging(name, newQuestionValue, this.getWriter(question) || this.getQuestionByValueName(name));
+      newValue = this.keepHandlerWrites(group, name, newValue, stored);
     }
     if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue, stored, question)) return;
-    if (
-      !this.editingObj &&
-      !this.dataScope.isValueChanged(name, newValue) &&
-      this.isTwoValueEquals(newValue, newQuestionValue) &&
-      !this.getQuestionsByValueName(name)?.some((question: Question): boolean => question.isEqualSurveyValueChange(newValue))
-    )
-      return;
-    // The questions of the value may change it before it is stored: a records question runs its records' Changing.
-    this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
-    newValue = this.copyValue(name, newValue);
-    this.getGroupedParts(name, newValue, stored).forEach(({ question, value, data }) => {
+    if (this.isStoredAlready(name, newValue, newQuestionValue)) return;
+    newValue = this.changeValueByQuestions(name, newValue, stored);
+    newValue = this.keepHandlerWrites(group, name, newValue, stored);
+    // Not earlier: a handler may have written the name
+    const oldValue = this.getValue(name);
+    this.storeValue(name, newValue);
+    locNotification = this.getLocNotification(locNotification, newValue, oldValue);
+    this.updateOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, question, holder);
+  }
+  // A handler may have written another question of the group since stored was read: that answer stays
+  private keepHandlerWrites(group: AnswerGroup, name: string, value: any, stored: any): any {
+    if (!group) return value;
+    const current = this.dataScope.get(name);
+    return current !== stored ? group.applyChanges(value, stored, current) : value;
+  }
+  private isStoredAlready(name: string, value: any, givenValue: any): boolean {
+    return !this.editingObj &&
+      !this.dataScope.isValueChanged(name, value) &&
+      this.isTwoValueEquals(value, givenValue) &&
+      !this.getQuestionsByValueName(name)?.some(q => q.isEqualSurveyValueChange(value));
+  }
+  // The questions of the value may change it before it is stored: a records question runs its records' Changing.
+  // The ones in a group change a copy: neither the stored object nor the given one
+  private changeValueByQuestions(name: string, value: any, stored: any): any {
+    this.getQuestionsByValueName(name)?.forEach(q => { value = q.onSurveyValueChanging(value); });
+    const res = this.copyValue(name, value);
+    this.getGroupedParts(name, res, stored).forEach(({ question, value, data }) => {
       const changed = question.onSurveyValueChanging(value);
       if (changed !== value) data[question.getValueName()] = changed;
     });
-    newValue = merge(newValue);
-    var oldValue = this.getValue(name);
+    return res;
+  }
+  private storeValue(name: string, value: any): void {
     if (!this.editingObj) {
-      this.dataScope.merge(name, newValue);
-    } else if (this.isEditingObjValueRemoved(name, newValue)) {
+      this.dataScope.merge(name, value);
+    } else if (this.isEditingObjValueRemoved(name, value)) {
       this.dataScope.delete(name);
     } else {
-      this.dataScope.set(name, newValue);
+      this.dataScope.set(name, value);
     }
-    locNotification = this.getLocNotification(locNotification, newValue, oldValue);
-    this.updateOnSetValue(
-      name,
-      newValue,
-      oldValue,
-      locNotification,
-      allowNotifyValueChanged,
-      question,
-      holder
-    );
   }
   // The question that writes a value, asked for at each use: a handler may remove it or load the survey again.
   // A question that joins the survey stores its default before the survey has it.

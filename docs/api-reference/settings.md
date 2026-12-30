@@ -76,13 +76,9 @@ Default value: 300
 
 **Type**: `boolean`
 
-Specifies whether [calculated values](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#calculated-values) recalculate only when their dependencies change.
+Specifies whether SurveyJS tracks dependencies to reduce unnecessary updates to [calculated values](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#calculated-values).
 
-- `true` (default)\
-Recalculate on the initial run, when all expressions are re-evaluated, when the calculated value's expression or owner changes, and on a value change that affects a value or variable the expression references. Expressions with parameterless functions still recalculate on every value change.
-
-- `false`\
-Recalculate on every value change in the survey.
+Default value: `true`
 
 Available since: v3.2.2
 
@@ -265,13 +261,9 @@ Available since: v2.5.15
 
 **Type**: `boolean`
 
-Specifies whether [Expression](https://surveyjs.io/form-library/documentation/api-reference/expression-model) questions and the [`defaultValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#defaultValueExpression) of questions recalculate only when their dependencies change.
+Specifies whether SurveyJS tracks dependencies to reduce unnecessary calculations for [Expression](https://surveyjs.io/form-library/documentation/api-reference/expression-model) questions and [`defaultValueExpression`](https://surveyjs.io/form-library/documentation/api-reference/question#defaultValueExpression) properties.
 
-- `true` (default)\
-Recalculate only on the initial run, when all expressions are re-evaluated, and when a dependent value or property changes. Expressions with parameterless functions or functions whose parameters do not reference survey values still recalculate on every value change.
-
-- `false`\
-Recalculate on every value change in the survey.
+Default value: `true`
 
 Available since: v2.5.27
 
@@ -429,7 +421,7 @@ Specifies the size of rate values. Applies to [Rating Scale](https://surveyjs.io
 
 **Type**: `number`
 
-Specifies how many times surveys can re-evaluate expressions when a question value changes. This limit helps avoid recursions in expressions.
+Specifies the maximum number of times the survey can update its conditions in response to a question value change. This limit helps prevent recursive updates.
 
 Default value: 10
 
@@ -720,12 +712,10 @@ Nested properties:
 Specifies whether to replace the Next button with the Complete button when the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) is going to be executed. Default value: `true`.
 
 - `executeCompleteOnValueChanged`: `boolean`\
-Specifies whether to re-evaluate an expression associated with the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) immediately when a question value changes. If the expression evaluates to `true`, the trigger is executed. Default value: `false`.\
-Keep this property set to `false` if you want to re-evaluate the Complete trigger's expression only when the respondents navigate to another page.
+When `true`, the [Complete trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#complete) can complete the survey in response to a question value change. When `false`, it can complete the survey during page navigation. Default value: `false`.
 
 - `executeSkipOnValueChanged`: `boolean`\
-Specifies whether to re-evaluate an expression associated with the [Skip trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#skip) immediately when a question value changes. If the expression evaluates to `true`, the trigger is executed. Default value: `true`.\
-Disable this property if you want to re-evaluate the Skip trigger's expression only when respondents navigate to another page.
+When `true`, the [Skip trigger](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#skip) can move the respondent to its target question in response to a question value change. When `false`, it can do so during page navigation. Default value: `true`.
 
 ### `web`
 

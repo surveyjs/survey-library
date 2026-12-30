@@ -45,7 +45,8 @@
 
   .sv-string-viewer {
     max-width: 100%;
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: 0.15em;
     text-overflow: ellipsis;
     display: block;
   }

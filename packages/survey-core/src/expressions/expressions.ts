@@ -900,14 +900,12 @@ export class OperandMaker {
     },
     greater: function(left: any, right: any): boolean {
       if (left == null || right == null) return false;
-      left = OperandMaker.convertValForDateCompare(left, right);
-      right = OperandMaker.convertValForDateCompare(right, left);
+      [left, right] = OperandMaker.convertOperandsForDateCompare(left, right);
       return left > right;
     },
     less: function(left: any, right: any): boolean {
       if (left == null || right == null) return false;
-      left = OperandMaker.convertValForDateCompare(left, right);
-      right = OperandMaker.convertValForDateCompare(right, left);
+      [left, right] = OperandMaker.convertOperandsForDateCompare(left, right);
       return left < right;
     },
     // A comparing operator takes the run's survey settings as the 4th argument (undefined: the global settings)
@@ -920,8 +918,7 @@ export class OperandMaker {
       return OperandMaker.binaryFunctions.less(left, right);
     },
     equal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
-      left = OperandMaker.convertValForDateCompare(left, right);
-      right = OperandMaker.convertValForDateCompare(right, left);
+      [left, right] = OperandMaker.convertOperandsForDateCompare(left, right);
       return OperandMaker.isTwoValueEquals(left, right, strictCompare !== true, runtimeSettings);
     },
     notequal: function(left: any, right: any, strictCompare?: boolean, runtimeSettings?: ISurveyRuntimeSettings): boolean {
@@ -1002,6 +999,14 @@ export class OperandMaker {
   static operatorToString(operatorName: string): string {
     let opStr = OperandMaker.signs[operatorName];
     return opStr == null ? operatorName : opStr;
+  }
+  // convertValForDateCompare trims a date in place, so it gets copies: an operand can be a stored value
+  private static convertOperandsForDateCompare(left: any, right: any): Array<any> {
+    if (left instanceof Date && typeof right === "string") left = new Date(left.getTime());
+    if (right instanceof Date && typeof left === "string") right = new Date(right.getTime());
+    left = OperandMaker.convertValForDateCompare(left, right);
+    right = OperandMaker.convertValForDateCompare(right, left);
+    return [left, right];
   }
   static convertValForDateCompare(val: any, second: any): any {
     if (second instanceof Date && typeof val === "string") {

@@ -1,6 +1,7 @@
 import { Action } from "../actions/action";
 import { ActionContainer } from "../actions/container";
 import { getLocaleString } from "../surveyStrings";
+import { IElementIdOwner } from "../survey-id-generator";
 
 export interface IRichTextLinkPreviewHost {
   copyLink(): void;
@@ -17,7 +18,7 @@ export interface IRichTextToolbarHost {
   keepSelection(event: any): void;
 }
 
-export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block", locale?: string): ActionContainer {
+export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline" | "block", locale?: string, elementIdOwner?: IElementIdOwner): ActionContainer {
   const toolbar = new ActionContainer();
   const actions = [
     button(host, "rich-text-bold", "richTextBold", "bold", locale),
@@ -31,6 +32,8 @@ export function createRichTextToolbar(host: IRichTextToolbarHost, mode: "inline"
   ];
   actions[5].visible = mode === "block";
   actions[6].visible = mode === "block";
+  // Not locOwner: the titles are set as plain text in the current locale.
+  toolbar.elementIdOwner = elementIdOwner;
   toolbar.actions = actions;
   applyRichTextToolbarChrome(toolbar, "floating");
   return toolbar;
@@ -51,11 +54,13 @@ export function applyRichTextToolbarChrome(toolbar: ActionContainer, chrome: "fl
 }
 
 // Hovering a link. Copy, the address, edit, delete. Edit is the link button's dropdown.
-export function createRichTextLinkPreview(host: IRichTextLinkPreviewHost, locale?: string): ActionContainer {
+export function createRichTextLinkPreview(host: IRichTextLinkPreviewHost, locale?: string, elementIdOwner?: IElementIdOwner): ActionContainer {
   const preview = new ActionContainer();
   const copy = getLocaleString("richTextCopyLink", locale);
   const edit = getLocaleString("richTextEditLink", locale);
   const remove = getLocaleString("richTextRemoveLink", locale);
+  // The same owner as in the toolbar: both can be on the page at once.
+  preview.elementIdOwner = elementIdOwner;
   preview.actions = [
     iconButton(host, "rich-text-link-copy", copy, "icon-copy-16x16", () => host.copyLink(), false),
     new Action({

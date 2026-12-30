@@ -683,7 +683,7 @@ frameworks.forEach((framework) => {
       await expect(tagbox2.locator(".sd-selectlist__empty-container")).not.toBeVisible();
       await expect(async () => {
         const offsetTop4 = await tagbox2.evaluate((el) => (el as HTMLElement).offsetTop);
-        await expect(offsetTop4).toBe(720);
+        await expect(offsetTop4, "the list stays above the input").toBe(606);
         const offsetHeight4 = await tagbox2.locator(".sv-popup__scrolling-content").evaluate((el) => (el as HTMLElement).offsetHeight);
         await expect(offsetHeight4).toBe(singleListItemHeight);
       }).toPass();
@@ -933,7 +933,7 @@ frameworks.forEach((framework) => {
       await expect(tagbox2.locator(".sd-selectlist__empty-container")).not.toBeVisible();
       await expect(async () => {
         const offsetTop4 = await tagbox2.evaluate((el) => (el as HTMLElement).offsetTop);
-        await expect(offsetTop4).toBe(720);
+        await expect(offsetTop4, "the list stays above the input").toBe(606);
         const offsetHeight4 = await tagbox2.locator(".sv-popup__scrolling-content").evaluate((el) => (el as HTMLElement).offsetHeight);
         await expect(offsetHeight4).toBe(singleListItemHeight);
       }).toPass();

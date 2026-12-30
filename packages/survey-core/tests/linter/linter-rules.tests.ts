@@ -114,8 +114,8 @@ describe("name/duplicate", () => {
       ],
     }, "name/duplicate")).toHaveLength(1);
   });
-  // which names share a namespace is pinned in linter-name-duplicate-parity.tests.ts, against
-  // the walk the Creator's JSON tab always did; here it is the message that is read
+  // which names share a namespace is pinned in linter-name-duplicate-parity.tests.ts; here it is
+  // the message that is read
   test("the message of a duplicate item names the multiple text as its scope", () => {
     const findings = byRule({
       elements: [{

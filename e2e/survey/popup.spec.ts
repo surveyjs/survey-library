@@ -159,10 +159,17 @@ frameworks.forEach((framework) => {
       await page.locator(".sd-dropdown__input").first().click();
       await expect(page.locator(".sv-popup__container").filter({ visible: true })).toHaveCount(1);
 
-      await page.evaluate(() => {
-        // eslint-disable-next-line surveyjs/eslint-plugin-i18n/allowed-in-shadow-dom
-        document.querySelector(".sv_window")?.scroll({ top: 100 });
-      });
+      const scrollWindow = async (top: number) => {
+        await page.evaluate((top) => {
+          // eslint-disable-next-line surveyjs/eslint-plugin-i18n/allowed-in-shadow-dom
+          document.querySelector(".sv_window")?.scroll({ top: top });
+        }, top);
+      };
+      await scrollWindow(60);
+      await page.waitForTimeout(500);
+      await expect(page.locator(".sv-popup__container").filter({ visible: true })).toHaveCount(1);
+
+      await scrollWindow(200);
       await expect(page.locator(".sv-popup__container").filter({ visible: true })).toHaveCount(0);
     });
   });

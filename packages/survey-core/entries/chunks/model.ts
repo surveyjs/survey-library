@@ -105,6 +105,8 @@ export {
   IDataVerificationOptions,
   IDataIssue
 } from "../../src/base-interfaces";
+export { SurveyIdGenerator } from "../../src/survey-id-generator";
+export type { IElementIdOwner } from "../../src/survey-id-generator";
 export { SurveyError } from "../../src/survey-error";
 export { SurveyElementCore, SurveyElement } from "../../src/survey-element";
 export { CalculatedValue } from "../../src/calculatedValue";

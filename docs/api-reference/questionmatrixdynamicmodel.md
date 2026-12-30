@@ -276,7 +276,7 @@ An expression that dynamically calculates the row count. Overrides the static [`
 
 The calculation result is clamped to the [`minRowCount`](#minRowCount) and [`maxRowCount`](#maxRowCount) limits: a value below the minimum is set to `minRowCount`, and a value above the maximum is capped at `maxRowCount`. If rows are not split into pages, the global [`settings.matrix.maxRowCount`](/form-library/documentation/api-reference/settings#matrix) setting also limits the maximum.
 
-While this property is set, users cannot add or remove rows manually. The expression is reevaluated when its referenced values or row limits change.
+While this property is set, users cannot add or remove rows manually.
 
 [Expressions](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic#expressions (linkStyle))
 

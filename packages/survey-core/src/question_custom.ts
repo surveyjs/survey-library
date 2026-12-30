@@ -28,7 +28,7 @@ import { settings } from "./settings";
 import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, PropertyGetterContext, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { IVerifyDataContext, ValidationContext } from "./question";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue, updateSharedQuestions } from "./data/data-questions";
+import { formatDataDisplayValue, getChoiceQuestions, getQuestionsValue, updateSharedQuestions, withChoiceQuestions } from "./data/data-questions";
 import { Scope, ValueScope } from "./utils/scope";
 import { isDataValueEqual } from "./data/data-compare";
 import { DataScope } from "./data/data-scope";
@@ -717,12 +717,7 @@ export abstract class QuestionCustomModelBase extends Question
     if (this.valueToDataCallback) {
       valueForSurvey = this.valueToDataCallback(valueForSurvey);
     }
-    this.data.setValue(
-      newName,
-      valueForSurvey,
-      locNotification,
-      allowNotifyValueChanged
-    );
+    this.data.setValue(newName, valueForSurvey, locNotification, allowNotifyValueChanged, this);
     this.updateIsAnswered();
     this.updateElementCss();
   }
@@ -754,7 +749,7 @@ export abstract class QuestionCustomModelBase extends Question
   }
   setComment(name: string, newValue: string, locNotification: boolean | "text"): any {
     if (!this.data) return;
-    this.data.setComment(this.getValueName(), newValue, locNotification);
+    this.data.setComment(this.getValueName(), newValue, locNotification, this);
   }
   getFilteredProperties(): any {
     return !!this.data ? this.data.getFilteredProperties() : {};
@@ -890,6 +885,9 @@ export class QuestionCustomModel extends QuestionCustomModelBase {
   }
   protected getElement(): SurveyElement {
     return this.contentQuestion;
+  }
+  public getChoiceQuestions(): Array<Question> {
+    return this.contentQuestion?.getChoiceQuestions() || [];
   }
   supportAutoAdvance(): boolean {
     return !!this.contentQuestion && this.contentQuestion.supportAutoAdvance();
@@ -1188,13 +1186,15 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
     super(question);
   }
   public getObj(): Base { return this.question; }
+  public get readsPanel(): boolean { return false; }
   public getContextKeys(): { [key: string]: any } {
-    return { [settings.expressionVariables.composite]: this.question };
+    return { [settings.expressionVariables.composite]: this.question, [settings.expressionVariables.panel]: this.question };
   }
   public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
     const cq = <QuestionCompositeModel>this.question;
     const path = params.path;
-    if (path.length > 0 && (path.length > 1 || !params.isRoot)) {
+    // A content question may ask while the content panel is being created
+    if (!!cq.contentPanel && path.length > 0 && (path.length > 1 || !params.isRoot)) {
       const isCompPrefix = path[0].name === settings.expressionVariables.composite;
       if (isCompPrefix) {
         path.shift();
@@ -1405,10 +1405,15 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     }
     super.onSurveyLoad();
     // The content panel's defaults: a converter's value of an empty panel is not one.
-    const val = this.contentPanel?.getValue();
+    const val = this.getContentPanelAnswers();
     if (!Helpers.isValueEmpty(val)) {
       this.value = this.getContentPanelValue(val);
     }
+  }
+  // The answers of the content panel's questions, the ones inside their choices included
+  private getContentPanelAnswers(): any {
+    if (!this.contentPanel) return undefined;
+    return Object.assign(Helpers.getUnbindValue(getQuestionsValue(getChoiceQuestions(this.contentPanel.questions))), this.contentPanel.getValue());
   }
   private setIsContentElement(panel: PanelModel) {
     panel.isContentElement = true;
@@ -1543,7 +1548,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
       val = Helpers.getUnbindValue(val);
     }
     // A converter's stored value may not hold what the panel shows (an opacity without a color): the panel's answers go over it.
-    if (!!this.customQuestion.json.valueFromQuestion && !!this.contentPanel) Object.assign(val, this.contentPanel.getValue());
+    if (!!this.customQuestion.json.valueFromQuestion && !!this.contentPanel) Object.assign(val, this.getContentPanelAnswers());
     const scope = new DataScope(this.survey, new RecordDataStore(val));
     if (this.isEditingSurveyElement) scope.set(name, newValue);
     else scope.merge(name, newValue);
@@ -1559,7 +1564,7 @@ export class QuestionCompositeModel extends QuestionCustomModelBase {
     if (!this.contentPanel || !!this.newValueSettingScope.value) return;
     const data = this.getValueForContentPanel(newValue) || {};
     this.newValueSettingScope.run({ isPush: true, data: data }, () => {
-      this.contentPanel.questions.forEach(q => {
+      withChoiceQuestions(this.contentPanel.questions).forEach(q => {
         const name = q.getValueName();
         const val = data[name];
         // The Creator's edited object is given as it is: a copy would lose the edits

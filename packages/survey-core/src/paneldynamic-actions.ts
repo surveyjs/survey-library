@@ -155,6 +155,8 @@ export class PanelDynamicActions {
         enabled: <any>new ComputedUpdater(() => question.enableRemovePanel !== false),
         data: { question: question, panel: panel }
       });
+      // The renderers draw it without a container when it is on the right.
+      action.owner = question;
       action.cssClasses = question.survey?.getCss().actionBar || defaultActionBarCss;
       this.removePanelActions[panel.uniqueId] = action;
     }
@@ -192,6 +194,8 @@ export class PanelDynamicActions {
     if (!this.tabbedMenuValue) {
       Base.runUntracked(() => {
         this.tabbedMenuValue = new AdaptiveActionContainer<PanelDynamicTabbedMenuItem>();
+        // Before the items are added: the tabs take their ids from the survey of the question.
+        this.tabbedMenuValue.locOwner = this.owner.question;
         this.tabbedMenuValue.dotsItem.popupModel.showPointer = false;
         this.tabbedMenuValue.dotsItem.popupModel.verticalPosition = "bottom";
         this.tabbedMenuValue.dotsItem.popupModel.horizontalPosition = "center";

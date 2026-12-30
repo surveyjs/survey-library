@@ -21,7 +21,7 @@ import { ConsoleWarnings } from "./console-warnings";
 import { IObjectValueContext, IValueGetterContext, IValueGetterNameInfo, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { ChangedKeys } from "./conditions/conditionProcessValue";
 import { EventBase, Event, EventAsync } from "./event";
-import { SurveyIdGenerator } from "./survey-id-generator";
+import { IElementIdOwner, SurveyIdGenerator } from "./survey-id-generator";
 import { isAnimationEnabled } from "./utils/reduced-motion";
 import { Scope } from "./utils/scope";
 
@@ -541,8 +541,10 @@ export class Base implements IObjectValueContext {
   public static getIdGeneratorBySurvey(survey: any): SurveyIdGenerator {
     return (survey && survey.idGenerator) || Base.defaultIdGenerator;
   }
+  // The number and the prefix of an id come from this one object. Without it: the shared generator and no prefix.
+  public getElementIdOwner(): IElementIdOwner { return this.getSurvey(); }
   protected getIdGenerator(): SurveyIdGenerator {
-    return Base.getIdGeneratorBySurvey(this.getSurvey());
+    return Base.getIdGeneratorBySurvey(this.getElementIdOwner());
   }
   protected getIdPrefix(): string { return this.getType(); }
   public get id(): string {
@@ -553,8 +555,8 @@ export class Base implements IObjectValueContext {
     return this.getIdGenerator().next(this.getIdPrefix());
   }
   protected composeElementId(id: string): string {
-    const survey = this.getSurvey();
-    return survey ? survey.getElementId(id) : id;
+    const owner = this.getElementIdOwner();
+    return owner ? owner.getElementId(id) : id;
   }
   public get renderedId(): string {
     return this.composeElementId(this.id);

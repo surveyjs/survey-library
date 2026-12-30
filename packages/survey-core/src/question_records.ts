@@ -14,7 +14,7 @@ import { DataScope } from "./data/data-scope";
 import { createHash, RecordDataStore } from "./data/data-store";
 import { isPlainObject } from "./survey-settings";
 import { getUnknownDataKeys } from "./data/data-keys";
-import { formatDataDisplayValue, pushDataToQuestions, setDataQuestion, updateSharedQuestions } from "./data/data-questions";
+import { formatDataDisplayValue, getChoiceQuestions, pushDataToQuestions, setDataQuestion, updateSharedQuestions, withChoiceQuestions } from "./data/data-questions";
 import { ValueNameIndex } from "./data/value-name-index";
 import { normalizeSort } from "./data-source/data-source-view";
 import { ArrayDataSource, hasFixedMembership, IArrayDataSourceOptions, isLocalSource, LocalDataSource } from "./data-source/data-sources";
@@ -3417,7 +3417,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
       if (items[i].isRunningValidators()) return false;
       // The same for a condition of the object itself: a panel's visibleIf or a nested panel's.
       if (items[i].isAsyncConditionRunning()) return false;
-      const questions = items[i].questions;
+      const questions = items[i].builtQuestions;
       for (let j = 0; j < questions.length; j++) {
         /* An async expression or condition still running (an expression cell, a visibleIf): its result
            would land in the record the question shows when it arrives, and the question would start no
@@ -3590,9 +3590,9 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      submitted data. The answer stays when another question that has no data source stores the same
      value name: it is that question's answer, and a detach shows it here again. */
   private clearValueInSurveyData(): void {
-    if (!this.data || this.isValueEmpty(this.data.getValue(this.getValueName()))) return;
+    if (!this.data || this.isValueEmpty(this.getStoredValue())) return;
     if (this.isValueStoredByAnotherQuestion()) return;
-    this.data.setValue(this.getValueName(), undefined, false, true, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, true, this);
   }
   private isValueStoredByAnotherQuestion(): boolean {
     if (!this.survey) return false;
@@ -3607,7 +3607,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private restoreValueFromSurveyData(): void {
     const names = this.getRecordCountNames();
     const authoredCount = !!names ? Math.max(this.getPropertyValue(names.count), this.getPropertyValue(names.minCount) || 0) : undefined;
-    const value = !!this.data ? this.data.getValue(this.getValueName()) : undefined;
+    const value = this.getStoredValue();
     this.updateValueFromSurvey(value);
     if (!!names && this.isValueEmpty(value)) {
       this.setRecordCountCore(authoredCount);
@@ -5127,6 +5127,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
 
 // The question-level context of matrixdynamic and paneldynamic: {matrix[2].col1}, {panel[2].q1}.
 export abstract class QuestionRecordsValueGetterContext extends QuestionValueGetterContext {
+  public get readsPanel(): boolean { return !this.question.isEmpty(); }
   /* Design mode with an index: whether the design-time answer applies. When it does, its result is
      returned as it is - undefined included. */
   protected hasDesignValue(params: IValueGetterContextGetValueParams): boolean {
@@ -5283,11 +5284,13 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     return getRecordNumberOf(this.item);
   }
   protected abstract getItemVariableNames(): Array<string>;
-  public getContextKeys(keys?: any): { [key: string]: any } {
+  public getContextKeys(keys?: any, reader?: any): { [key: string]: any } {
     const res: { [key: string]: any } = {};
     let names = this.getItemVariableNames();
     if (!keys || !this.isItemDependenciesTrackable() || this.isContainerValueChanged(keys)) {
-      names = names.concat([this.variableName, this.questionName, this.getPrevName(), this.getNextName()])
+      // {panel} is the panel around the reader. A matrix cell has none, but reads the one of the record that holds the matrix
+      const panelName = !!reader?.parent || !(<any>this.item.data?.data)?.isSurvey ? settings.expressionVariables.panel : "";
+      names = names.concat([this.variableName, this.questionName, this.getPrevName(), this.getNextName(), panelName])
         .concat(this.getRelatedItemNames());
     }
     names.forEach((name) => {
@@ -5407,11 +5410,15 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   protected prepareRecordWrite(name: string, fieldName: string, newValue: any, isComment: boolean): { value: any, copy: any } {
     const val = !this.isValueChanged(fieldName, newValue) ? newValue :
       this.data["fireRecordEvent"](true, this, fieldName, newValue, this.getValue(fieldName));
-    const question = <Question>this.getQuestionByName(name);
+    const question = this.getWrittenQuestion(name);
     if (!!question && !isDataValueEqual(val, newValue)) {
       this.runSettingValue((): void => { if (isComment) question.comment = val; else question.value = val; });
     }
     return { value: val, copy: Helpers.getUnbindValue(val) };
+  }
+  // The question of a write: the item's own, or one inside its choices
+  protected getWrittenQuestion(name: string): Question {
+    return <Question>this.getQuestionByName(name) || getChoiceQuestions(this.builtQuestions).find(q => q.getValueName() === name);
   }
   // After a write that reached the owner.
   protected onRecordWritten(name: string, isComment: boolean): void { }
@@ -5419,7 +5426,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   /* The owner's value was assigned from outside the item: the record is pushed into the questions,
      which do not write it back. */
   public updateFromRecord(record: any): void {
-    this.updateQuestionsFromRecord(this.questions, record);
+    this.updateQuestionsFromRecord(this.storedQuestions, record);
     this.onRecordChanged();
   }
   /* The record changed: assigned from outside the item or written by one of its questions. What a survey
@@ -5442,10 +5449,11 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      (Question.resetForAnotherRecord) and takes the new one by the push. The questions write nothing back. */
   public rebindToRecord(record: any): void {
     this.runSettingValue((): void => {
+      const questions = this.storedQuestions;
       // Every question drops the old record before any takes the new one: a question filled first would
       // otherwise follow another that still shows the old record, and that one's reset would clear it.
-      this.questions.forEach(q => q["resetForAnotherRecord"]());
-      this.updateQuestionsFromRecord(this.questions, record);
+      questions.forEach(q => q["resetForAnotherRecord"]());
+      this.updateQuestionsFromRecord(questions, record);
     });
   }
   // An async condition of the object itself (not of its questions) is still running: its result would land in another record.
@@ -5456,7 +5464,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   public getUnstoredFields(record: any): any {
     let res: any;
     const take = (key: string, val: any): void => { if (this.isFieldUnstored(record, key, val)) (res = res || {})[key] = val; };
-    this.questions.forEach((question: Question): void => {
+    this.storedQuestions.forEach((question: Question): void => {
       const valueName = question.getValueName();
       const comment = question.getPropertyValue("comment");
       if (!Helpers.isValueEmpty(question.value)) take(valueName, Helpers.getUnbindValue(question.value));
@@ -5489,14 +5497,19 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
   }
 
   public abstract get questions(): Array<Question>;
+  /* The questions that exist. A cell of a matrix in view mode may be shown as text: it has no question
+     until something reads it. The walks that only tell the questions about a change use this list. */
+  public get builtQuestions(): Array<Question> { return this.questions; }
+  // The built questions that store in the record: the item's own and the ones inside their choices
+  protected get storedQuestions(): Array<Question> { return withChoiceQuestions(this.builtQuestions); }
   public runTriggers(name: string, value: any, keys?: any): void {
     if (!name && !keys) return;
-    this.questions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
+    this.builtQuestions.forEach(q => { if (q.canRunTriggers()) q.runTriggers(name, value, keys); });
   }
   /* The questions of a panel item are the panel's, nested panels included, in the order
      PanelModel.onAnyValueChanged reaches them through its elements. */
   public onAnyValueChanged(name: string, questionName: string): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       questions[i].onAnyValueChanged(name, questionName);
     }
@@ -5512,7 +5525,7 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
      errors: the walk runs on every value change while the owner holds an error. */
   public getAllErrors(): Array<SurveyError> {
     let res: Array<SurveyError> = [];
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       const errors = questions[i].getAllErrors();
       if (errors && errors.length > 0 && questions[i].isVisibleInSurvey) {
@@ -5522,21 +5535,21 @@ export abstract class QuestionRecordItem implements ISurveyData, ISurveyImpl, IO
     return res;
   }
   public isRunningValidators(): boolean {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       if (questions[i].isRunningValidators) return true;
     }
     return false;
   }
   public clearErrors(): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     for (let i = 0; i < questions.length; i++) {
       questions[i].clearErrors();
     }
   }
 
   protected runTriggersOnSetValue(name: string, newValue: any): void {
-    const questions = this.questions;
+    const questions = this.builtQuestions;
     const commentOf = Helpers.getNameOfCommentKey(name);
     if (commentOf !== undefined) {
       name = commentOf;

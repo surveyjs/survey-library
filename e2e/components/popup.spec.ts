@@ -408,6 +408,35 @@ frameworks.forEach((framework) => {
       await expect(popupSelector).not.toBeVisible();
     });
 
+    test("popup follows its button while the page scrolls a little", async ({ page }) => {
+      const choices = Array.from({ length: 50 }, (_, index) => "item" + index);
+      await initSurvey(page, framework, {});
+      await page.evaluate((json) => {
+        window["survey"].onGetQuestionTitleActions.add((_, opt) => {
+          opt.titleActions = [window["Survey"].createDropdownActionModel(
+            { title: "Click", showTitle: true },
+            { items: [new window["Survey"].Action({ title: "Item 1" })] }
+          )];
+        });
+        window["survey"].fromJSON(json);
+      }, { elements: [{ type: "checkbox", name: "Checks", title: "Checks", choices: choices }] });
+
+      const popup = page.locator(".sv-popup .sv-popup__container").first();
+      const button = page.locator(".sd-action").first();
+      const getTops = async () => [(await popup.boundingBox())!.y, (await button.boundingBox())!.y];
+      await button.click();
+      await expect(popup).toBeVisible();
+      const [popupTop, buttonTop] = await getTops();
+
+      await page.mouse.wheel(0, 60);
+      await expect.poll(async () => (await getTops())[1]).toBe(buttonTop - 60);
+      await expect.poll(async () => (await getTops())[0]).toBe(popupTop - 60);
+      await expect(popup).toBeVisible();
+
+      await page.mouse.wheel(0, 100);
+      await expect(popup).not.toBeVisible();
+    });
+
     test("not hide modal popup after scroll", async ({ page }) => {
       let choices: Array<string> = [];
       for (let index = 0; index < 50; index++) {

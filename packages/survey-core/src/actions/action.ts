@@ -2,6 +2,7 @@ import type { ChangedKeys } from "../conditions/conditionProcessValue";
 import { ILocalizableOwner, LocalizableString } from "../localizablestring";
 import { Base, ComputedUpdater } from "../base";
 import { ISurvey } from "../base-interfaces";
+import { IElementIdOwner } from "../survey-id-generator";
 import { getLocaleString } from "../surveyStrings";
 import { property } from "../decorators";
 import { IPopupOptionsBase, PopupModel } from "../popup";
@@ -188,6 +189,9 @@ export abstract class BaseAction extends Base implements IAction {
     const owner: any = this.owner;
     return owner && owner.getSurvey ? owner.getSurvey(isLive) : null;
   }
+  public getElementIdOwner(): IElementIdOwner {
+    return (<any>this.owner)?.getElementIdOwner?.() || super.getElementIdOwner();
+  }
   @property() tooltip: string;
   @property() showTitle: boolean;
   @property() innerCss: string;
@@ -229,9 +233,15 @@ export abstract class BaseAction extends Base implements IAction {
   @property() css?: string;
   minDimension: number;
   maxDimension: number;
+  // The owner at the first read gives both the number and the prefix. An owner that is set later does not change
+  // the id: it can be in the DOM already, and a number of one owner with the prefix of another can repeat an id.
+  private renderedIdOwner: IElementIdOwner;
   public get renderedId(): string {
-    const raw = this.getPropertyValue("renderedIdRaw", undefined, () => this.getIdGenerator().next("sv-action"));
-    return this.composeElementId(raw);
+    const raw = this.getPropertyValue("renderedIdRaw", undefined, () => {
+      this.renderedIdOwner = this.getElementIdOwner();
+      return Base.getIdGeneratorBySurvey(this.renderedIdOwner).next("sv-action");
+    });
+    return !!this.renderedIdOwner ? this.renderedIdOwner.getElementId(raw) : raw;
   }
   public get owner(): ILocalizableOwner { return this.ownerValue; }
   public set owner(val: ILocalizableOwner) {

@@ -115,7 +115,7 @@ function saveSurveyUIState(survey) {
 }
 
 function submitSurveyData(data) {
-  fetch(url, {
+  fetch(ENDPOINT_URL, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data)

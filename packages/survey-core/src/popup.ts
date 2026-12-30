@@ -104,6 +104,11 @@ export class PopupModel<T = any> extends Base implements IPopupOptionsBase {
   // A scroll of the page or a parent moves the popup instead of closing it. Dropdown questions
   // set this from the survey's updateDropdownPopupPositionOnScroll.
   public shouldUpdatePositionOnScroll: () => boolean = () => false;
+  // Set by the shown popup: moves it with its target after a scroll and returns false when the popup has to close
+  public followTargetCallback: () => boolean;
+  public followTargetOrHide(): void {
+    if (!this.followTargetCallback || !this.followTargetCallback())this.hide();
+  }
   @property({ defaultValue: "" }) cssClass: string;
   @property({ defaultValue: "" }) title: string;
   @property({ defaultValue: "auto" }) overlayDisplayMode: "auto" | "tablet-dropdown-overlay" | "dropdown-overlay" | "plain";

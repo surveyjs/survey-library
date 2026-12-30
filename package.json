@@ -5,7 +5,7 @@
     "pre-push-check": "npm run test --prefix packages/survey-core",
     "prepare": "husky install",
     "postinstall": "playwright install chromium",
-    "a": "refresh azure cache for eslint plugin"
+    "a": "refresh azure cache for survey-utils 128kb"
   },
   "version": "1.12.17",
   "name": "survey-library",

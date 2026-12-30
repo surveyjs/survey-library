@@ -2386,7 +2386,7 @@ Serializer.addClass(
     },
     {
       name: "max",
-      nextToProperty: "*min",
+      nextToProperty: "min",
       onSettingValue: (obj: any, val: any): any => getCorrectMinMax(obj.min, val, true)
     },
     "minValueExpression:expression",

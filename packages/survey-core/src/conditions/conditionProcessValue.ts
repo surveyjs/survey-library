@@ -50,7 +50,7 @@ export interface IValueGetterContext {
   getObj?(): any;
   getRootObj?(): IObjectValueContext;
   getQuestion?(): IQuestion;
-  getContextKeys?(keys?: any): { [key: string]: any };
+  getContextKeys?(keys?: any, reader?: any): { [key: string]: any };
   // A value made of records (a matrix, a dynamic panel): converts a stored value of the field name to
   // the one expressions read - a masked text field that saves its masked value gives the unmasked one.
   // undefined when no question stores the field. The *InArray functions call it on the raw records.
@@ -255,6 +255,8 @@ export class ChangedKeys {
     if (this.isUnknown) return true;
     // Settings are read on every call, never kept in a name's information: tests change them at runtime
     const propPrefix = settings.expressionElementPropertyPrefix;
+    // A question passes itself (see isPanelNameChanged). A context key can have any name, but its value is never a function
+    const panelName = typeof contextKeys?.getPanelToRead === "function" ? settings.expressionVariables.panel : undefined;
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
       if (!name) continue;
@@ -268,7 +270,8 @@ export class ChangedKeys {
       // A built-in variable ({pageno}, {correctanswers}, ...) is never a key, but its value can change
       // in any value-change run
       if (info.isBuiltIn) return true;
-      if (!!contextKeys && this.isContextNameChanged(contextKeys, info, isClearedKeyChanged)) return true;
+      if (panelName !== undefined ? info.firstName === panelName && this.isPanelNameChanged(contextKeys, info, isClearedKeyChanged) :
+        !!contextKeys && this.isContextNameChanged(contextKeys, info, isClearedKeyChanged)) return true;
       if (this.isNameChanged(info, isClearedKeyChanged)) return true;
       if (!!this.isAlwaysChangedName && this.isAlwaysChangedName(info.firstName)) return true;
     }
@@ -311,6 +314,15 @@ export class ChangedKeys {
       if (lowerKey === first && this.isKeyValueChanged(contextKeys, key, info.name, isClearedKeyChanged)) return true;
     }
     return false;
+  }
+  // {panel.x} in a plain panel reads the panel's question x, and the survey stores its answer: the name changes with the
+  // key x. Without such a question it reads nothing. {panel.locale} is a question too, not the built-in variable.
+  private isPanelNameChanged(question: HashTable<any>, info: IValueGetterNameInfo, isClearedKeyChanged: boolean): boolean {
+    const x = this.getNameInfo(info.name.substring(info.firstName.length + 1));
+    if (!this.isNameChanged(x, isClearedKeyChanged) && !this.isAlwaysChangedName?.(x.firstName)) return false;
+    const panel = question.getPanelToRead();
+    return !!panel && findNameByPath(parseValuePath(x.name), 0, true,
+      part => panel.getQuestionsByValueName(getUnwrappedName(part) ?? part, true).length > 0) > -1;
   }
   // Every key under its lower-case form. Two keys that differ in case only share one entry.
   // Built on the first check that needs it, and kept until a key is added

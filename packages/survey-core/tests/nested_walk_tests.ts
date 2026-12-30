@@ -494,9 +494,9 @@ const expectedReach: { [walk: string]: { reached: Array<string>, builds?: Array<
     reached: ["pd.item", "pd.static"],
     builds: ["md.cell", "md.hiddenRowCell", "mx.cell", "mx.hiddenRowCell"]
   },
-  // total row: computed. choice panels: their questions are survey questions with their own value.
+  // total row: computed. choice panels: the survey notifies their questions by their own value name, a record with its other questions.
   "onSurveyValueChanged": {
-    reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "mt.editor", "cu.content", "cp.content", "cp.nested"]
+    reached: ["md.cell", "md.hiddenRowCell", "md.detail", "md.detail.pd.item", "mx.cell", "mx.hiddenRowCell", "pd.item", "pd.hiddenItem", "pd.static", "pd.choicePanel", "mt.editor", "cu.content", "cp.content", "cp.nested"]
   },
   // custom content: set through the wrapper's value, not through updateValueFromSurvey().
   "updateValueFromSurvey": {
@@ -650,11 +650,9 @@ describe("Choice panels that are created and empty", () => {
   });
 });
 
-/* The questions of a choice panel are bound to the survey (their panel's survey is the survey), and a
-   select question updates them from its own data. Inside a dynamic panel item its data is the item, so
-   the root key does not reach them and a key in the item's record does. Kept as it is: this only shows it. */
+// The questions of a choice panel read and write the record of the select question (Issue#12661): a root key does not reach them.
 describe("A select question in a dynamic panel item updates its choice panel from the item", () => {
-  test("the question reads the item's record, not the root key its panel writes to", () => {
+  test("the question reads and writes the item's record, not a root key", () => {
     const survey = new SurveyModel({
       elements: [{
         type: "paneldynamic", name: "pd",
@@ -669,6 +667,8 @@ describe("A select question in a dynamic panel item updates its choice panel fro
     expect(inner().value, "the item's key is read").toBe("fromItem");
     survey.setValue("inner", "w");
     expect(inner().value, "a root change is not seen").toBe("fromItem");
+    inner().value = "typed";
+    expect(survey.data, "the item's record is written").toEqual({ pd: [{ pdChoice: ["a"], inner: "typed" }], inner: "w" });
   });
 });
 
@@ -708,11 +708,11 @@ describe("forEachNestedElement(): the instances every container yields", () => {
     expect(yielded(get("cu"), "none")).toEqual(["content " + get("cu").contentQuestion.name + " undefined same visible"]);
     expect(yielded(get("cp"), "none")).toEqual(["content panel(cpInner,cpNested) undefined nested visible"]);
     expect(yielded(get("cb"), "none"), "every created choice panel, empty ones included").toEqual([
-      "choicePanel panel(cbShown) undefined root visible", "choicePanel panel(cbHidden) undefined root hidden",
-      "choicePanel panel() undefined root hidden", "choicePanel panel() undefined root hidden"
+      "choicePanel panel(cbShown) undefined sibling visible", "choicePanel panel(cbHidden) undefined sibling hidden",
+      "choicePanel panel() undefined sibling hidden", "choicePanel panel() undefined sibling hidden"
     ]);
     expect(yielded(get("rg"), "none"), "a value set does not create a panel for a choice without elements").toEqual([
-      "choicePanel panel(rgInner) undefined root visible"
+      "choicePanel panel(rgInner) undefined sibling visible"
     ]);
     expect(yielded(get("root"), "all"), "a question without nested instances yields nothing").toEqual([]);
   });

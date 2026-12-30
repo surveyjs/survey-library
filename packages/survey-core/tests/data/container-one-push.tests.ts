@@ -153,8 +153,7 @@ describe("A pushed answer of a question with choicesFromQuestion", () => {
 describe("The questions inside a choice take the pushed values of their container", () => {
   const inner = [{ type: "radiogroup", name: "q", choices: [{ value: "a", elements: [choice("dropdown", { name: "i" }), text("n")] }, "b"] }];
   const nestedOf = (c: IContainer): Array<any> => (<any>c.q("q")).choices[0].panel.questions.map((q: Question) => [q.name, q.isEmpty() ? undefined : q.value, q.comment || ""]);
-  // A composite doesn't give them its values: they read and write the survey's data
-  containerNames.filter(name => name !== "composite").forEach(name => ways.forEach(way => {
+  containerNames.forEach(name => ways.forEach(way => {
     test(`${titles[name]}, by ${way.title}`, () => {
       const c = pushAll(name, inner, [{ q: "a", i: "a", "i-Comment": "x", n: 1 }], way);
       way.push(c, { q: "a", i: "other", "i-Comment": "y", n: 2, "n-Comment": "z" });

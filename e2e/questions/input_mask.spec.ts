@@ -53,7 +53,7 @@ frameworks.forEach((framework) => {
       });
       const input = page.locator(".sd-formbox__input").first();
       const dateInput = page.locator(".sd-formbox__input").nth(1);
-      const hint = page.locator(".sd-formbox__mask").first().locator(".sd-formbox__mask-hint");
+      const hint = page.locator(".sd-formbox__hint-wrapper").first().locator(".sd-formbox__hint");
       const getCursor = async () => {
         return await page.evaluate(() => {
           return ((window as any).survey.rootElement.getRootNode().activeElement as HTMLInputElement).selectionStart;
@@ -112,7 +112,7 @@ frameworks.forEach((framework) => {
       });
       const phoneInput = page.locator(".sd-formbox__input").first();
       const dateInput = page.locator(".sd-formbox__input").nth(1);
-      const phoneHint = page.locator(".sd-formbox__mask").first().locator(".sd-formbox__mask-hint");
+      const phoneHint = page.locator(".sd-formbox__hint-wrapper").first().locator(".sd-formbox__hint");
       const getCursor = async () => {
         return await page.evaluate(() => {
           return ((window as any).survey.rootElement.getRootNode().activeElement as HTMLInputElement).selectionStart;
@@ -149,7 +149,7 @@ frameworks.forEach((framework) => {
       // the arabic locale preset is day-first
       await dateInput.click();
       await expect(dateInput).toHaveValue("");
-      await expect(page.locator(".sd-formbox__mask").nth(1).locator(".sd-formbox__mask-hint span").last()).toHaveText("dd/mm/yyyy");
+      await expect(page.locator(".sd-formbox__hint-wrapper").nth(1).locator(".sd-formbox__hint span").last()).toHaveText("dd/mm/yyyy");
       await dateInput.evaluate((el: HTMLInputElement) => {
         el.value = "٢٥/١٢/٢٠٠٠"; // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
         el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -222,7 +222,7 @@ frameworks.forEach((framework) => {
           return (window as any).survey.getAllQuestions()[0].value;
         });
       };
-      const hint = page.locator(".sd-formbox__mask-hint span:last-child");
+      const hint = page.locator(".sd-formbox__hint span:last-child");
       await expect(page.locator(".sd-formbox__input").first()).toBeFocused();
       expect(await page.locator("input").first().inputValue()).toBe("");
       await expect(hint).toHaveText("_____");
@@ -255,7 +255,7 @@ frameworks.forEach((framework) => {
 
       await page.keyboard.press("Tab");
       expect(await page.locator("input").first().inputValue()).toBe("12345");
-      await expect(page.locator(".sd-formbox__mask-hint")).toHaveCount(0);
+      await expect(page.locator(".sd-formbox__hint")).toHaveCount(0);
       expect(await getQuestionValue()).toBe("12345");
     });
 
@@ -276,7 +276,7 @@ frameworks.forEach((framework) => {
 
       const input = page.locator("input").first();
 
-      const hint = page.locator(".sd-formbox__mask-hint");
+      const hint = page.locator(".sd-formbox__hint");
       await expect(input).toHaveAttribute("placeholder", "Enter value...");
       await expect(input).toHaveValue("");
       await expect(hint).toHaveCount(0);
@@ -317,8 +317,8 @@ frameworks.forEach((framework) => {
       });
       const phoneInput = page.locator(".sd-formbox__input").nth(0);
       const dateInput = page.locator(".sd-formbox__input").nth(1);
-      const phoneHint = page.locator(".sd-formbox__mask").nth(0).locator(".sd-formbox__mask-hint");
-      const dateHint = page.locator(".sd-formbox__mask").nth(1).locator(".sd-formbox__mask-hint");
+      const phoneHint = page.locator(".sd-formbox__hint-wrapper").nth(0).locator(".sd-formbox__hint");
+      const dateHint = page.locator(".sd-formbox__hint-wrapper").nth(1).locator(".sd-formbox__hint");
 
       await expect(phoneInput).toBeFocused();
       await expect(phoneInput).toHaveValue("");
@@ -385,7 +385,7 @@ frameworks.forEach((framework) => {
         elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "999-99" }, maxLength: 4 }]
       });
       const input = page.locator(".sd-formbox__input").first();
-      const hint = page.locator(".sd-formbox__mask-hint");
+      const hint = page.locator(".sd-formbox__hint");
 
       await expect(input).toBeFocused();
       await page.keyboard.type("12");

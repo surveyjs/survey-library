@@ -1,10 +1,10 @@
 <div [class]="model.getRootClass()" (click)="model.onContainerClick($event);" #contentElement>
   <ng-container *ngIf="!model.isReadOnlyRenderDiv()">
-    <div *ngIf="model.maskHintModel.hasHint; else textInput" [class]="model.cssClasses.maskWrapper">
+    <div *ngIf="model.hintModel.hasHint; else textInput" [class]="model.cssClasses.hintWrapper">
       <ng-container [ngTemplateOutlet]="textInput"></ng-container>
-      <div *ngIf="model.maskHintModel.tail" [class]="model.cssClasses.maskHint" aria-hidden="true">
-        <span [class]="model.cssClasses.maskHintOffset">{{ model.maskHintModel.text }}</span>
-        <span>{{ model.maskHintModel.tail }}</span>
+      <div *ngIf="model.hintModel.tail" [class]="model.cssClasses.hint" aria-hidden="true">
+        <span [class]="model.cssClasses.hintOffset">{{ model.hintModel.text }}</span>
+        <span>{{ model.hintModel.tail }}</span>
       </div>
     </div>
     <datalist *ngIf="model.dataListId" [id]="model.dataListId">

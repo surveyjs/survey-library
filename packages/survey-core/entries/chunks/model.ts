@@ -389,7 +389,7 @@ export * from "../../src/utils/key2click";
 export * from "../../src/utils/animation-dom";
 export * from "../../src/utils/scope";
 export { InputMaskBase } from "../../src/mask/mask_base";
-export { MaskHintModel } from "../../src/mask/mask_hint";
+export { InputHintModel, IInputHintParts, IInputHintSource, IInputHintOwner } from "../../src/input_hint";
 export { IMaskedTextParts } from "../../src/mask/mask_utils";
 export { IMaskLocaleChange } from "../../src/mask/mask_utils";
 export { IDateTimeInputFragments } from "../../src/mask/mask_datetime";

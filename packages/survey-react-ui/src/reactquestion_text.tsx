@@ -55,20 +55,20 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
         aria-errormessage={this.question.a11y_input_ariaErrormessage}
       />
     );
-    if (!this.question.maskHintModel.hasHint) return input;
+    if (!this.question.hintModel.hasHint) return input;
     return (
-      <div className={this.question.cssClasses.maskWrapper}>
+      <div className={this.question.cssClasses.hintWrapper}>
         {input}
-        {this.renderMaskHint()}
+        {this.renderHint()}
       </div>
     );
   }
-  protected renderMaskHint(): React.JSX.Element | null {
-    const hint = this.question.maskHintModel;
+  protected renderHint(): React.JSX.Element | null {
+    const hint = this.question.hintModel;
     if (!hint.tail) return null;
     return (
-      <div className={this.question.cssClasses.maskHint} aria-hidden="true">
-        <span className={this.question.cssClasses.maskHintOffset}>{hint.text}</span>
+      <div className={this.question.cssClasses.hint} aria-hidden="true">
+        <span className={this.question.cssClasses.hintOffset}>{hint.text}</span>
         <span>{hint.tail}</span>
       </div>
     );
@@ -89,7 +89,7 @@ export class SurveyQuestionText extends SurveyQuestionUncontrolledElement<
     this.question.inputValue = newValue;
   }
   protected getValueCore(): any {
-    return this.question.maskHintModel.text;
+    return this.question.hintModel.text;
   }
   private renderDataList(): React.JSX.Element | null {
     if (!this.question.dataListId) return null;

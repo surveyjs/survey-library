@@ -13,7 +13,8 @@ import { QuestionValueType, IVerifyDataContext } from "./question";
 import { getInputValueType } from "./questionValueTypes";
 import { toCssClasses } from "./utils/cssClassBuilder";
 import { InputMaskBase } from "./mask/mask_base";
-import { IMaskHintSource, MaskHintModel } from "./mask/mask_hint";
+import { IMaskHintOwner, MaskHintSource } from "./mask/mask_hint";
+import { IInputHintOwner, IInputHintSource, InputHintModel } from "./input_hint";
 import { getAvailableMaskTypeChoices, IInputMask, IMaskLocaleChange } from "./mask/mask_utils";
 import { getRootNode } from "./utils/dom-utils";
 
@@ -28,21 +29,27 @@ import { getRootNode } from "./utils/dom-utils";
  *
  * [Color Input Demo](https://surveyjs.io/form-library/examples/color-input-question/ (linkStyle))
  */
-export class QuestionTextModel extends QuestionTextBase implements IMaskHintSource {
-  // Keeps the mask hint and owns the input element adapter.
-  public readonly maskHintModel: MaskHintModel = new MaskHintModel(this);
+export class QuestionTextModel extends QuestionTextBase implements IInputHintOwner, IMaskHintOwner {
+  // The hint rendered after the entered text, whatever it comes from.
+  public readonly hintModel: InputHintModel = new InputHintModel(this);
+  // Connects the mask to the hint model and owns the input element adapter.
+  private readonly maskHint: MaskHintSource = new MaskHintSource(this, this.hintModel);
   private doNotUpdateInputValue: boolean = false;
+
+  public getHintSource(): IInputHintSource | undefined {
+    return this.maskTypeIsEmpty ? undefined : this.maskHint;
+  }
 
   private createMaskAdapter() {
     if (!!this.input && !this.maskTypeIsEmpty) {
-      this.maskHintModel.attach(this.maskInstance as InputMaskBase, this.input, this.value);
+      this.maskHint.attach(this.maskInstance as InputMaskBase, this.input, this.value);
     }
   }
   private deleteMaskAdapter() {
-    this.maskHintModel.detach();
+    this.maskHint.detach();
   }
   public updateInputValueFromMask() {
-    this.maskHintModel.updateInputValue();
+    this.maskHint.updateInputValue();
   }
   private updateMaskAdapter() {
     this.deleteMaskAdapter();
@@ -85,7 +92,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
   @property({
     onSet: (newValue: string, target: QuestionTextModel) => {
       // the alignment decides whether the element displays the mask hint
-      if (target.maskHintModel.hasAdapter) target.updateMaskAdapter();
+      if (target.maskHint.hasAdapter) target.updateMaskAdapter();
     }
   }) inputTextAlignment: "left" | "right" | "auto";
 
@@ -142,9 +149,9 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
     // synchronized _inputValue, which stays authoritative (a programmatic inputValue assignment
     // updates the model first, not the element), and only an entry that is incomplete - and so
     // not stored in the question value - has to be carried across.
-    const isEditing = this.maskHintModel.isElementFocused;
+    const isEditing = this.maskHint.isElementFocused;
     const state: IMaskLocaleChange = {
-      enteredText: isEditing ? this.maskHintModel.elementText : (this.isEmpty() ? this._inputValue : undefined)
+      enteredText: isEditing ? this.maskHint.elementText : (this.isEmpty() ? this._inputValue : undefined)
     };
     // without a survey nothing is kept, so this would parse the old text in the new format
     if (!!this.survey) {
@@ -158,7 +165,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
     }
     if (state.enteredText !== undefined) {
       this._inputValue = state.enteredText;
-      this.maskHintModel.updateElementText(state.enteredText);
+      this.maskHint.updateElementText(state.enteredText);
     }
   }
   private setNewMaskSettingsProperty() {
@@ -457,7 +464,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
         value = undefined;
         _inputValue = this.maskInstance.getMaskedValue("");
         // the question value may already be empty, so no value change reaches the element
-        this.maskHintModel.updateElementText(_inputValue);
+        this.maskHint.updateElementText(_inputValue);
       } else {
         value = this.maskInstance.getUnmaskedValue(val);
         if (value === undefined || value === null || value === "") {
@@ -551,7 +558,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
     } else {
       this._inputValue = this.maskInstance.getMaskedValue(_value);
     }
-    this.maskHintModel.updateElementValue(_value);
+    this.maskHint.updateElementValue(_value);
   }
   private hasToConvertToUTC(val: any): boolean {
     return settings.storeUtcDates && this.isDateTimeLocaleType() && !!val;
@@ -911,7 +918,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
   }
   private updateValueOnEvent(event: any) {
     if (this.inputType === "color" && !this._isValueChanged) return;
-    const newValue = this.maskHintModel.elementText ?? event.target.value;
+    const newValue = this.maskHint.elementText ?? event.target.value;
     if (!this.isEqualToValue(newValue)) {
       this.inputValue = newValue;
     }
@@ -991,7 +998,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
   // inputValue because value holds a masked text unmasked, and the way the inputValue setter compares:
   // a number input holds a string.
   private hasUncommittedInput(event: any): boolean {
-    return !Helpers.checkIfValuesEqual(this.inputValue, this.maskHintModel.elementText ?? event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
+    return !Helpers.checkIfValuesEqual(this.inputValue, this.maskHint.elementText ?? event.target?.value, { ignoreOrder: false, caseSensitive: true, trimStrings: false });
   }
   private shouldPreventNumberInput(event: any): boolean {
     const key = event.key;
@@ -1051,7 +1058,7 @@ export class QuestionTextModel extends QuestionTextBase implements IMaskHintSour
     this.input = undefined;
   }
   public dispose(): void {
-    this.maskHintModel.detach();
+    this.maskHint.detach();
     super.dispose();
   }
   public onContainerClick(event: Event) {

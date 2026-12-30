@@ -22,7 +22,7 @@ const mountSurvey = (survey: SurveyModel) => {
   const wrapper = mount(Survey, { attachTo: container, props: { model: survey }, global: { plugins: [surveyPlugin] } });
   return { container, wrapper };
 };
-const hintText = (container: HTMLElement) => container.querySelector(".sd-formbox__mask-hint span:last-child")?.textContent;
+const hintText = (container: HTMLElement) => container.querySelector(".sd-formbox__hint span:last-child")?.textContent;
 const typeChar = async (input: HTMLInputElement, ch: string) => {
   input.dispatchEvent(new InputEvent("beforeinput", { data: ch, inputType: "insertText", bubbles: true, cancelable: true }));
   await flushPromises();
@@ -48,22 +48,22 @@ describe("Vue: the mask hint", () => {
     await typeChar(phone, "1");
     await typeChar(phone, "2");
     expect(phone.value).toBe("12");
-    expect(container.querySelector("[data-name='phone'] .sd-formbox__mask-hint span:last-child")?.textContent, "the hint follows typing").toBe("_-__");
+    expect(container.querySelector("[data-name='phone'] .sd-formbox__hint span:last-child")?.textContent, "the hint follows typing").toBe("_-__");
 
-    expect(container.querySelector("[data-name='date'] .sd-formbox__mask-hint span:last-child")?.textContent).toBe("dd.mm.yyyy");
+    expect(container.querySelector("[data-name='date'] .sd-formbox__hint span:last-child")?.textContent).toBe("dd.mm.yyyy");
     survey.locale = "de";
     await flushPromises();
-    expect(container.querySelector("[data-name='date'] .sd-formbox__mask-hint span:last-child")?.textContent, "the hint follows the locale").toBe("TT.MM.JJJJ");
+    expect(container.querySelector("[data-name='date'] .sd-formbox__hint span:last-child")?.textContent, "the hint follows the locale").toBe("TT.MM.JJJJ");
     expect(date).toBeTruthy();
 
     const q = survey.getQuestionByName("phone") as any;
     q.maskType = "numeric";
     await flushPromises();
-    expect(container.querySelector("[data-name='phone'] .sd-formbox__mask"), "a numeric mask has no hint wrapper").toBeNull();
+    expect(container.querySelector("[data-name='phone'] .sd-formbox__hint-wrapper"), "a numeric mask has no hint wrapper").toBeNull();
     q.maskType = "pattern";
     q.maskSettings.pattern = "999-99";
     await flushPromises();
-    expect(container.querySelector("[data-name='phone'] .sd-formbox__mask-hint span:last-child")?.textContent, "the hint returns with the pattern mask").toBe("___-__");
+    expect(container.querySelector("[data-name='phone'] .sd-formbox__hint span:last-child")?.textContent, "the hint returns with the pattern mask").toBe("___-__");
 
     wrapper.unmount();
     container.remove();

@@ -4,7 +4,7 @@
       {{ question.value }}
     </div>
     <template v-else>
-      <component :is="question.maskHintModel.hasHint ? 'div' : NoWrapper" v-bind="question.maskHintModel.hasHint ? { class: question.cssClasses.maskWrapper } : {}">
+      <component :is="question.hintModel.hasHint ? 'div' : NoWrapper" v-bind="question.hintModel.hasHint ? { class: question.cssClasses.hintWrapper } : {}">
         <input
           :disabled="question.isDisabledAttr"
           :readonly="question.isReadOnlyAttr"
@@ -21,7 +21,7 @@
           :placeholder="question.renderedPlaceholder"
           :autocomplete="question.autocomplete"
           :spellcheck="question.spellcheck"
-          :value="question.maskHintModel.text"
+          :value="question.hintModel.text"
           @input="onInput"
           @change="question.onChange"
           @click="question.readOnlyBlocker"
@@ -38,9 +38,9 @@
           :aria-invalid="question.a11y_input_ariaInvalid"
           :aria-errormessage="question.a11y_input_ariaErrormessage"
         />
-        <div v-if="question.maskHintModel.tail" :class="question.cssClasses.maskHint" aria-hidden="true">
-          <span :class="question.cssClasses.maskHintOffset">{{ question.maskHintModel.text }}</span>
-          <span>{{ question.maskHintModel.tail }}</span>
+        <div v-if="question.hintModel.tail" :class="question.cssClasses.hint" aria-hidden="true">
+          <span :class="question.cssClasses.hintOffset">{{ question.hintModel.text }}</span>
+          <span>{{ question.hintModel.tail }}</span>
         </div>
       </component>
       <datalist v-if="question.dataListId" :id="question.dataListId">
@@ -65,11 +65,11 @@ defineOptions({
 });
 useQuestion<QuestionTextModel>(props, root);
 // The hint lives on its own model object, which the question subscription does not cover.
-watch(() => props.question?.maskHintModel, (model, prev) => {
+watch(() => props.question?.hintModel, (model, prev) => {
   unMakeReactive(prev);
   makeReactive(model);
 }, { immediate: true });
-onBeforeUnmount(() => unMakeReactive(props.question?.maskHintModel));
+onBeforeUnmount(() => unMakeReactive(props.question?.hintModel));
 const inputStyle = computed(() => props.question.inputStyle);
 // React's onChange is the input event. onTyping has to follow it, or a value
 // committed on blur re-renders the dialog and the Apply click never reaches the button.

@@ -1126,6 +1126,53 @@ describe("hidden groups", () => {
   });
 });
 
+// The survey keeps a Date it is given. The object of a group must not go through JSON on a write.
+describe("a Date in a group", () => {
+  const create = (): SurveyModel => new SurveyModel({ elements: [text("a"), group("g", [text("a"), text("b")])] });
+  const date = new Date(2020, 1, 2);
+  test("stays a Date when its question writes it, as outside of a group", () => {
+    const survey = create();
+    survey.getQuestionByName("a").value = date;
+    byPanel(survey, "g", "a").value = date;
+    expect(survey.data).toEqual({ a: date, g: { a: date } });
+    expect(byPanel(survey, "g", "a").value).toEqual(date);
+  });
+  test("stays a Date when another question of the group changes", () => {
+    const survey = create();
+    survey.data = { g: { a: date } };
+    byPanel(survey, "g", "b").value = 1;
+    expect(survey.data).toEqual({ g: { a: date, b: 1 } });
+    expect(byPanel(survey, "g", "a").value).toEqual(date);
+  });
+  test("stays a Date in a group inside a group", () => {
+    const survey = new SurveyModel({ elements: [group("o", [group("g", [text("a"), text("b")]), text("c")])] });
+    byPanel(survey, "g", "a").value = date;
+    byPanel(survey, "g", "b").value = 1;
+    byPanel(survey, "o", "c").value = 2;
+    expect(survey.data).toEqual({ o: { g: { a: date, b: 1 }, c: 2 } });
+  });
+  test("stays a Date in the events and in getValue, and its question isn't notified of another's change", () => {
+    const survey = create();
+    survey.data = { g: { a: date } };
+    const values: Array<any> = [];
+    survey.onValueChanging.add((_, o) => { values.push(o.oldValue, o.value); });
+    survey.onValueChanged.add((_, o) => { values.push(o.value); });
+    let notified = 0;
+    const question = byPanel(survey, "g", "a");
+    question.onSurveyValueChanged = () => { notified++; };
+    byPanel(survey, "g", "b").value = 1;
+    expect(values).toEqual([{ a: date }, { a: date, b: 1 }, { a: date, b: 1 }]);
+    expect(survey.getValue("g")).toEqual({ a: date, b: 1 });
+    expect(notified).toBe(0);
+  });
+  test("getValue gives a copy", () => {
+    const survey = create();
+    survey.data = { g: { a: { x: [1] } } };
+    survey.getValue("g").a.x.push(2);
+    expect(survey.data).toEqual({ g: { a: { x: [1] } } });
+  });
+});
+
 describe("the properties", () => {
   test("are written to JSON and hidden in the property grid", () => {
     const json = { pages: [{ name: "p", dataScopeEnabled: true, elements: [group("g", [text("a")], { valueName: "k" })] }] };

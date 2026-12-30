@@ -1,4 +1,5 @@
 import { Helpers } from "../helpers";
+import { isProtoKey } from "../utils/utils";
 import { isDataValueEqual } from "./data-compare";
 import { DataScope } from "./data-scope";
 import { RecordDataStore } from "./data-store";
@@ -131,6 +132,16 @@ export function getAnswerGroup(data: any): AnswerGroup | undefined {
 // The survey and a group keep the objects of groups; a record and a composite don't
 export function canHoldAnswerGroup(data: any): boolean {
   return !!data?.isSurvey || !!getAnswerGroup(data);
+}
+// A copy of the object the groups on one key share. Each answer is copied as it is outside of a group: a Date stays a Date.
+export function copyGroupData(groups: Array<AnswerGroup>, data: any): any {
+  if (groups.length === 0 || !Helpers.isValueObject(data, true) || data instanceof Date) return Helpers.getUnbindValue(data);
+  const res: any = {};
+  Object.keys(data).forEach(key => {
+    if (data[key] === undefined || isProtoKey(key)) return;
+    res[key] = copyGroupData([].concat(...groups.map(group => group.getGroups(key))), data[key]);
+  });
+  return res;
 }
 function getChangedKeys(data: any, oldData: any): Set<string> {
   return new Set(Object.keys(Object.assign({}, oldData, data)).filter(key => !isDataValueEqual(getField(data, key), getField(oldData, key))));

@@ -124,7 +124,7 @@ import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { pushDataToQuestions, setDataQuestion } from "./data/data-questions";
 import { DataScope } from "./data/data-scope";
-import { AnswerGroup, getAnswerGroup, IAnswerPart } from "./data/answer-group";
+import { AnswerGroup, copyGroupData, getAnswerGroup, IAnswerPart } from "./data/answer-group";
 import { createHash, HashDataStore, ObjectDataStore } from "./data/data-store";
 import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
@@ -7355,7 +7355,7 @@ export class SurveyModel extends SurveyElementCore
     var options = {
       name: valueName,
       question: question,
-      value: this.getUnbindValue(newValue),
+      value: this.copyValue(valueName, newValue),
       oldValue: this.getValue(valueName),
       reason: this.getValueChangeReason()
     };
@@ -8471,6 +8471,11 @@ export class SurveyModel extends SurveyElementCore
     if (!!this.editingObj) return value;
     return Helpers.getUnbindValue(value);
   }
+  // All copies of a value are made here: a write compares them with each other
+  private copyValue(name: string, value: any): any {
+    if (!!this.editingObj || !Helpers.isValueObject(value, true)) return this.getUnbindValue(value);
+    return copyGroupData(this.getGroups(name), value);
+  }
   /**
    * Returns a value (answer) for a question with a specified `name`.
    * @param name A question name.
@@ -8480,7 +8485,7 @@ export class SurveyModel extends SurveyElementCore
    */
   public getValue(name: string): any {
     if (!name || name.length == 0) return null;
-    const res = this.getUnbindValue(this.dataScope.get(name));
+    const res = this.copyValue(name, this.dataScope.get(name));
     expressionSurveyCachedValue(name, res);
     return res;
   }
@@ -8528,7 +8533,7 @@ export class SurveyModel extends SurveyElementCore
       return;
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
     this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
-    newValue = this.getUnbindValue(newValue);
+    newValue = this.copyValue(name, newValue);
     this.getGroupedParts(name, newValue, stored).forEach(({ question, value, data }) => {
       const changed = question.onSurveyValueChanging(value);
       if (changed !== value) data[question.getValueName()] = changed;

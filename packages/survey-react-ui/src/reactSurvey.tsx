@@ -187,7 +187,7 @@ export class Survey extends SurveyElementBase<any, any>
       ? this.renderPage(this.survey.activePage)
       : null;
     const isStaring = this.survey.isShowStartingPage;
-    var pageId = this.survey.activePage ? this.survey.activePage.id : "";
+    var pageId = this.survey.activePage ? this.survey.activePage.renderedId : "";
 
     let className = this.survey.bodyCss;
     const style: any = {};

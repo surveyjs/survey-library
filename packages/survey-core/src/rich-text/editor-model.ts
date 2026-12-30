@@ -729,6 +729,11 @@ export class RichTextEditorModel {
         { type: "text", name: "text", title: this.getString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
+    // This survey numbers its ids from 0, as the outer one does. The prefix is unique for every editor,
+    // because a closed popup stays on the page beside the popups of other editors.
+    survey.elementIdPrefix = "sv-rich-text-link-" + survey.uniqueId + "-";
+    // The outer survey, or Creator, already renders the icons.
+    survey.needRenderIcons = false;
     // A 320px sheet is under the mobile breakpoint. Width 0 means this survey never switches to mobile.
     survey.applyTheme({ cssVariables: { "--sd-mobile-width": "0px" } }, DefaultLightPanelless);
     // Creator restyles .sd-page, .sd-formbox and the other survey classes. These names stay outside those rules.

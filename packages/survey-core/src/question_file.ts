@@ -1142,7 +1142,7 @@ export class QuestionFileModel extends QuestionFileModelBase {
   public getRemoveFileButton(item: any): Action {
     if (!item) return null;
     if (!this.removeFileButtonMap.has(item)) {
-      this.removeFileButtonMap.set(item, new Action({
+      const action = new Action({
         iconName: new ComputedUpdater<string>(() => this.cssClasses.removeFileSvgIconId) as any,
         locTitle: this.locRemoveFileCaption,
         innerCss: <string>(new ComputedUpdater<string>(() => toCssClasses(this.cssClasses.removeFileButton)) as any),
@@ -1150,7 +1150,10 @@ export class QuestionFileModel extends QuestionFileModelBase {
         action: () => { this.doRemoveFile(item); },
         iconSize: "auto",
         appearance: { style: "neutral", mode: "quaternary-surface", size: "x-small", showBorder: true },
-      }));
+      });
+      // The renderers draw it without a container.
+      action.owner = this;
+      this.removeFileButtonMap.set(item, action);
     }
     return this.removeFileButtonMap.get(item);
   }

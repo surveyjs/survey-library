@@ -81,7 +81,8 @@ function onUpdateSelectBaseCellQuestion(
   ) {
     cellQuestion.choices = question.choices;
   }
-  if (!cellQuestion.isChoicesUrlEmpty) {
+  // A question created without a row describes its column: it loads nothing.
+  if (!!data && !cellQuestion.isChoicesUrlEmpty) {
     cellQuestion.choicesByUrl.run(data.getTextProcessor());
   }
 }

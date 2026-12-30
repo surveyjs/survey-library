@@ -160,15 +160,15 @@ export class InputMaskPattern extends InputMaskBase {
    * If you set the [`maskType`](https://surveyjs.io/form-library/documentation/api-reference/text-entry-question-model#maskType) to `"datetime"`, the mask can contain separator characters and the following placeholders:
    *
    * - `m` - Month number.
-   * - `mm` - Month number, with leading zero for single-digit values.
+   * - `mm` - Month number, with a leading zero for single-digit values.
    * - `d` - Day of the month.
-   * - `dd` - Day of the month, with leading zero for single-digit values.
+   * - `dd` - Day of the month, with a leading zero for single-digit values.
    * - `yy` - Last two digits of the year.
    * - `yyyy` - A four-digit year.
    * - `H` - Hours in 24-hour format.
-   * - `HH` - Hours in 24-hour format, with leading zero for single-digit values.
+   * - `HH` - Hours in 24-hour format, with a leading zero for single-digit values.
    * - `h` - Hours in 12-hour format.
-   * - `hh` - Hours in 12-hour format, with leading zero for single-digit values.
+   * - `hh` - Hours in 12-hour format, with a leading zero for single-digit values.
    * - `MM` - Minutes.
    * - `ss` - Seconds.
    * - `TT` - 12-hour clock period in uppercase (AM/PM).

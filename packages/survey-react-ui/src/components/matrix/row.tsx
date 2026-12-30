@@ -6,6 +6,8 @@ import { SurveyElementBase } from "../../reactquestion_element";
 interface IMatrixRowProps {
   model: QuestionMatrixDropdownRenderedRow;
   parentMatrix: QuestionMatrixDropdownModelBase;
+  // A function makes the cells each time the row is rendered.
+  children?: React.ReactNode | (() => React.ReactNode);
 }
 
 export class MatrixRow extends SurveyElementBase<IMatrixRowProps, any> {
@@ -54,13 +56,14 @@ export class MatrixRow extends SurveyElementBase<IMatrixRowProps, any> {
   protected renderElement() {
     const model = this.model;
     if (!model.visible) return null;
+    const children = this.props.children;
     return (
       <tr
         ref={this.root}
         className={model.className}
         data-sv-drop-target-matrix-row={model.dropTargetId}
       >
-        {this.props.children}
+        {typeof children === "function" ? children() : children}
       </tr>
     );
   }

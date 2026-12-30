@@ -1,3 +1,9 @@
+// Gives elements their ids: the generator makes the number, getElementId adds the prefix.
+export interface IElementIdOwner {
+  idGenerator: SurveyIdGenerator;
+  getElementId(id: string): string;
+}
+
 export class SurveyIdGenerator {
   // Null-prototype map: a prefix comes from getIdPrefix()/getType(), which for a custom component is
   // an author-chosen name. A plain object would let "toString"/"constructor"/"__proto__" collide

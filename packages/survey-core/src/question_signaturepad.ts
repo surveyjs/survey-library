@@ -482,6 +482,8 @@ export class QuestionSignaturePadModel extends QuestionFileModelBase {
   }
   protected createToolbar(): ActionContainer {
     const toolbar = new ActionContainer();
+    // Not locOwner: the text of the button would go through onTextMarkdown.
+    toolbar.elementIdOwner = this.getElementIdOwner();
     toolbar.containerCss = new ComputedUpdater(() => this.cssClasses.controls) as unknown as string;
     toolbar.setActionsAppearance({ style: "neutral", mode: "quaternary-surface", size: "small" });
     toolbar.setItems(this.createActions());

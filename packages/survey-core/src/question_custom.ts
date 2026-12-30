@@ -717,12 +717,7 @@ export abstract class QuestionCustomModelBase extends Question
     if (this.valueToDataCallback) {
       valueForSurvey = this.valueToDataCallback(valueForSurvey);
     }
-    this.data.setValue(
-      newName,
-      valueForSurvey,
-      locNotification,
-      allowNotifyValueChanged
-    );
+    this.data.setValue(newName, valueForSurvey, locNotification, allowNotifyValueChanged, this);
     this.updateIsAnswered();
     this.updateElementCss();
   }
@@ -754,7 +749,7 @@ export abstract class QuestionCustomModelBase extends Question
   }
   setComment(name: string, newValue: string, locNotification: boolean | "text"): any {
     if (!this.data) return;
-    this.data.setComment(this.getValueName(), newValue, locNotification);
+    this.data.setComment(this.getValueName(), newValue, locNotification, this);
   }
   getFilteredProperties(): any {
     return !!this.data ? this.data.getFilteredProperties() : {};

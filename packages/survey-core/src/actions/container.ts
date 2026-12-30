@@ -5,6 +5,7 @@ import { ISurvey } from "../base-interfaces";
 import { IAction, Action, BaseAction, IActionAppearance } from "./action";
 import { toCssClasses } from "../utils/cssClassBuilder";
 import { ILocalizableOwner, LocalizableString } from ".././localizablestring";
+import { IElementIdOwner } from "../survey-id-generator";
 import { mergeValues } from "../utils/utils";
 import { debounce } from "../utils/taskmanager";
 import { Scope } from "../utils/scope";
@@ -31,6 +32,9 @@ export class ActionContainer<T extends BaseAction = Action> extends Base impleme
   public getSurvey(isLive: boolean = false): ISurvey {
     const lo: any = this.locOwner;
     return lo && lo.getSurvey ? lo.getSurvey(isLive) : null;
+  }
+  public getElementIdOwner(): IElementIdOwner {
+    return this.elementIdOwner || (<any>this.locOwner)?.getElementIdOwner?.() || super.getElementIdOwner();
   }
   @propertyArray({}) visibleActions: Array<T> = [];
   @propertyArray({
@@ -60,11 +64,26 @@ export class ActionContainer<T extends BaseAction = Action> extends Base impleme
   public set locOwner(val: ILocalizableOwner) {
     this.locOwnerValue = val;
     if (val) {
-      // Eagerly assign renderedId to every action so that id numbering follows
-      // model-construction order (deterministic for SSR) rather than first-render
-      // order (which can differ between server and client).
-      this.getAllActions().forEach(a => { void a.renderedId; });
+      this.assignRenderedIds();
     }
+  }
+  // Gives the actions their ids and nothing else: locOwner also controls how the texts render. It wins over
+  // locOwner. Set it before locOwner and before the ids are read: an action keeps the id it has.
+  private elementIdOwnerValue: IElementIdOwner;
+  public get elementIdOwner(): IElementIdOwner { return this.elementIdOwnerValue; }
+  public set elementIdOwner(val: IElementIdOwner) {
+    this.elementIdOwnerValue = val;
+    if (val) {
+      this.assignRenderedIds();
+    }
+  }
+  // Eagerly assign renderedId to every action so that id numbering follows
+  // model-construction order (deterministic for SSR) rather than first-render
+  // order (which can differ between server and client).
+  // Without an id owner the actions wait for it: an id from the shared generator would stay for good.
+  private assignRenderedIds(): void {
+    if (!this.getElementIdOwner()) return;
+    this.getAllActions().forEach(a => { void a.renderedId; });
   }
   @property({ defaultValue: true }) isEmpty: boolean;
   public locStrsChanged(changes?: ChangedKeys): void {

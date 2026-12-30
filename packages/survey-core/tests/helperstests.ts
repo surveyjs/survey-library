@@ -118,6 +118,13 @@ describe("Helpers", () => {
       settings.comparator.normalizeTextCallback = savedNormalizeTextCallback;
     }
   });
+  test("checkIfValuesEqual, strings: normalizeUnicode", () => {
+    expect(Helpers.checkIfValuesEqual("cl\u00e9", "cle\u0301", {}), "off by default").toBe(false);
+    expect(Helpers.checkIfValuesEqual("cl\u00e9", "cle\u0301", { normalizeUnicode: true }), "composed and decomposed").toBe(true);
+    expect(Helpers.checkIfValuesEqual("\u01f0", "J\u030c", { normalizeUnicode: true }), "composed in lower case only").toBe(true);
+    expect(Helpers.checkIfValuesEqual("cl\u00e9", "CLE\u0301", { normalizeUnicode: true, caseSensitive: true }), "case-sensitive").toBe(false);
+    expect(Helpers.checkIfValuesEqual("cl\u00e9", "cle", { normalizeUnicode: true }), "another letter").toBe(false);
+  });
   test("normalizeTextForSearch supports ASCII and Turkish dotted i search", () => {
     expect(normalizeTextForSearch("ADIYAMAN"), "#1").toBe("adiyaman");
     expect(normalizeTextForSearch("adi"), "#2").toBe("adi");

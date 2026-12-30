@@ -165,6 +165,7 @@ export class QuestionTextBase extends Question {
   }
   protected createInputActionsContainer(): ActionContainer {
     const actionBar = new ActionContainer();
+    actionBar.locOwner = this;
     actionBar.containerCss = this.cssClasses.group;
     actionBar.setActionsAppearance({ mode: "tertiary", style: "neutral", size: "small" });
     actionBar.actions = this.createInputActions();

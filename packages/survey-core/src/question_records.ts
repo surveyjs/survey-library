@@ -3592,7 +3592,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private clearValueInSurveyData(): void {
     if (!this.data || this.isValueEmpty(this.getStoredValue())) return;
     if (this.isValueStoredByAnotherQuestion()) return;
-    this.data.setValue(this.getValueName(), undefined, false, true, this.name);
+    this.data.setValue(this.getValueName(), undefined, false, true, this);
   }
   private isValueStoredByAnotherQuestion(): boolean {
     if (!this.survey) return false;

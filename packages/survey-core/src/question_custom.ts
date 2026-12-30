@@ -1186,8 +1186,9 @@ export class CompositeValueGetterContext extends QuestionValueGetterContext {
     super(question);
   }
   public getObj(): Base { return this.question; }
+  public get readsPanel(): boolean { return false; }
   public getContextKeys(): { [key: string]: any } {
-    return { [settings.expressionVariables.composite]: this.question };
+    return { [settings.expressionVariables.composite]: this.question, [settings.expressionVariables.panel]: this.question };
   }
   public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
     const cq = <QuestionCompositeModel>this.question;

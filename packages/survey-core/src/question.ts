@@ -67,6 +67,7 @@ interface ITriggerExpressionInfo {
 export class QuestionValueGetterContext implements IValueGetterContext {
   constructor (protected question: Question) {}
   public getObj(): Base { return this.question; }
+  public get readsPanel(): boolean { return true; }
   public getValue(params: IValueGetterContextGetValueParams): IValueGetterInfo {
     const path = params.path;
     const index = params.index;
@@ -1165,7 +1166,12 @@ export class Question extends SurveyElement<Question>
     if (runner.hasFunction(true)) return "func";
     const vars = runner.getVariables();
     if ((!Array.isArray(vars) || vars.length === 0)) return "const";
-    return this.getChangedKeys(keys).isAnyChanged(vars, undefined, runner.getVariablesInfo()) ? "var" : "";
+    return this.getChangedKeys(keys).isAnyChanged(vars, undefined, runner.getVariablesInfo(), this) ? "var" : "";
+  }
+  // The panel that {panel.x} reads, if the survey stores its answers. None for a page (a panel in the single-page mode only) and
+  // for a question that can't read the name, as a matrix: its trigger would run on an empty value and erase the answer.
+  protected getPanelToRead(): PanelModelBase {
+    return (<any>this.data)?.isSurvey && this.parent?.isPanel && this.parent.getType() !== "page" && this.getValueGetterContext()["readsPanel"] ? <any>this.parent : undefined;
   }
   // {self} in the question's own expression (visibleIf: "{self} = 1") reads the question's value, but the
   // value-change keys hold value names: the question's own one, or its container's inside a dynamic panel,

@@ -5127,6 +5127,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
 
 // The question-level context of matrixdynamic and paneldynamic: {matrix[2].col1}, {panel[2].q1}.
 export abstract class QuestionRecordsValueGetterContext extends QuestionValueGetterContext {
+  public get readsPanel(): boolean { return !this.question.isEmpty(); }
   /* Design mode with an index: whether the design-time answer applies. When it does, its result is
      returned as it is - undefined included. */
   protected hasDesignValue(params: IValueGetterContextGetValueParams): boolean {
@@ -5283,11 +5284,13 @@ export abstract class QuestionRecordItemGetterContext extends QuestionItemValueG
     return getRecordNumberOf(this.item);
   }
   protected abstract getItemVariableNames(): Array<string>;
-  public getContextKeys(keys?: any): { [key: string]: any } {
+  public getContextKeys(keys?: any, reader?: any): { [key: string]: any } {
     const res: { [key: string]: any } = {};
     let names = this.getItemVariableNames();
     if (!keys || !this.isItemDependenciesTrackable() || this.isContainerValueChanged(keys)) {
-      names = names.concat([this.variableName, this.questionName, this.getPrevName(), this.getNextName()])
+      // {panel} is the panel around the reader. A matrix cell has none, but reads the one of the record that holds the matrix
+      const panelName = !!reader?.parent || !(<any>this.item.data?.data)?.isSurvey ? settings.expressionVariables.panel : "";
+      names = names.concat([this.variableName, this.questionName, this.getPrevName(), this.getNextName(), panelName])
         .concat(this.getRelatedItemNames());
     }
     names.forEach((name) => {

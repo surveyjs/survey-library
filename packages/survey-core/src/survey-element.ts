@@ -566,15 +566,15 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   // keys, not merged into them, and the context reads the raw keys
   protected canSkipExpressionByKeys(runner: any, keys: any, vars?: string[], isClearedKeyChanged?: boolean): boolean {
     if (!keys) return false;
-    const data = <IObjectValueContext><any>this.data;
-    if (!!data && typeof data.getValueGetterContext === "function") {
-      const dataContext = data.getValueGetterContext();
-      if (typeof dataContext?.getContextKeys === "function") {
-        const changedKeys = this.getChangedKeys(keys);
-        return super.canSkipExpressionByKeys(runner, changedKeys, vars, isClearedKeyChanged, dataContext.getContextKeys(changedKeys.keys));
-      }
-    }
-    return super.canSkipExpressionByKeys(runner, keys, vars, isClearedKeyChanged);
+    const changedKeys = this.getChangedKeys(keys);
+    return super.canSkipExpressionByKeys(runner, changedKeys, vars, isClearedKeyChanged, this.getContextKeys(changedKeys.keys));
+  }
+  protected getContextKeys(keys: any): HashTable<any> {
+    const data: any = this.data;
+    // The survey's context adds no names. A question passes itself, for the panel around it (ChangedKeys.isPanelNameChanged)
+    if (data?.isSurvey) return this.isQuestion && (<any>this).parent?.isPanel ? this : undefined;
+    if (typeof data?.getValueGetterContext !== "function") return undefined;
+    return data.getValueGetterContext()?.getContextKeys?.(keys, this);
   }
   // ILocalizableOwner: the names the data context adds ({row}, {panel}, {composite}), the way
   // canSkipExpressionByKeys reads them. Kept for the walk of one value change: every string of the
@@ -584,15 +584,7 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     if (changes.isUnknown) return undefined;
     const cached = this.textContextKeys;
     if (!!cached && cached.changes === changes) return cached.keys;
-    let keys: HashTable<any> = undefined;
-    const data: any = this.data;
-    // The survey's context adds no names
-    if (!!data && !data.isSurvey && typeof data.getValueGetterContext === "function") {
-      const dataContext = data.getValueGetterContext();
-      if (typeof dataContext?.getContextKeys === "function") {
-        keys = dataContext.getContextKeys(changes.keys);
-      }
-    }
+    const keys = this.getContextKeys(changes.keys);
     this.textContextKeys = { changes: changes, keys: keys };
     return keys;
   }

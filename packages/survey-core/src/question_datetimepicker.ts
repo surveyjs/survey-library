@@ -151,14 +151,14 @@ export class QuestionDateTimePickerModel extends Question {
     return false;
   }
   /**
-   * Localizable placeholder text for the input field in [single selecton mode](#selectionMode).
+   * Localizable placeholder text for the input field in [single selection mode](#selectionMode).
    *
    * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
    * @see selectionMode
    */
   @property({ localizable: true }) placeholder: string;
   /**
-   * Localizable placeholder text for the start field in [range selecton mode](#selectionMode).
+   * Localizable placeholder text for the start field in [range selection mode](#selectionMode).
    *
    * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
    * @see rangeEndPlaceholder
@@ -166,17 +166,36 @@ export class QuestionDateTimePickerModel extends Question {
    */
   @property({ localizable: true }) rangeStartPlaceholder: string;
   /**
-   * Localizable placeholder text for the end field in [range selecton mode](#selectionMode).
+   * Localizable placeholder text for the end field in [range selection mode](#selectionMode).
    *
    * If unset, the field shows a hint based on its input pattern ([`datePattern`](#datePattern), [`timePattern`](#timePattern), or both).
    * @see rangeStartPlaceholder
    * @see selectionMode
    */
   @property({ localizable: true }) rangeEndPlaceholder: string;
-  // Captions over the two fields of a range: Start and End by default
+  /**
+   * A localizable label for the start field in [range selection mode](#selectionMode).
+   *
+   * Default value: "Start" (in English)
+   * @see endLabel
+   * @see rangeStartPlaceholder
+   */
   @property({ localizable: { defaultStr: "rangeStartLabel" } }) startLabel: string;
+  /**
+   * A localizable label for the end field in [range selection mode](#selectionMode).
+   *
+   * Default value: "End" (in English)
+   * @see startLabel
+   * @see rangeEndPlaceholder
+   */
   @property({ localizable: { defaultStr: "rangeEndLabel" } }) endLabel: string;
-  // false hides the captions from the screen only: the fields still use them as their accessible names
+  /**
+   * Specifies whether to show labels above the start and end fields in [range selection mode](#selectionMode).
+   *
+   * Default value: `true`
+   * @see startLabel
+   * @see endLabel
+   */
   @property({ defaultValue: true }) showRangeLabels: boolean;
   // A phone date and time sheet shows the calendar or the time, switched by the Date | Time tabs at the top.
   // The sheet opens on the Date tab.
@@ -248,9 +267,9 @@ export class QuestionDateTimePickerModel extends Question {
    * The pattern can contain separator characters and the following placeholders:
    *
    * - `m` - Month number.
-   * - `mm` - Month number, with leading zero for single-digit values.
+   * - `mm` - Month number, with a leading zero for single-digit values.
    * - `d` - Day of the month.
-   * - `dd` - Day of the month, with leading zero for single-digit values.
+   * - `dd` - Day of the month, with a leading zero for single-digit values.
    * - `yy` - Last two digits of the year.
    * - `yyyy` - A four-digit year.
    *

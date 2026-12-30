@@ -98,3 +98,19 @@
   padding-inline: var(--sjs2-spacing-x025);
   color: var(--sjs2-color-component-action-neutral-quaternary-hovered-label);
 }
+
+// Actions an onGetMatrixColumnActions handler added: they follow the title, or the sort button, on its line.
+.sd-table__cell--with-actions {
+  .sd-action-bar {
+    display: inline-flex;
+    vertical-align: middle;
+    // The buttons are taller than a line of the title: they must not move it off the line of the other titles.
+    margin-block: calc(-1 * var(--sjs2-spacing-x100));
+  }
+  .sd-table__header-sort-button {
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    vertical-align: middle;
+  }
+}

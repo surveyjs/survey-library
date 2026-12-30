@@ -12,6 +12,7 @@
                 <sv-ng-matrixheaderrequired *ngIf="!!cell.column" [column]="cell.column" [question]="question">
                 </sv-ng-matrixheaderrequired>
               </ng-container>
+              <sv-action-bar *ngIf="cell.headerActions" [model]="cell.headerActions" [handleClick]="false"></sv-action-bar>
             </ng-template>
           </th>
 

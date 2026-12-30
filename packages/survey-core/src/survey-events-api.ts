@@ -1215,6 +1215,12 @@ export interface GetMatrixRowActionsEvent extends QuestionEventMixin, GetActions
    */
   row: MatrixDropdownRowModelBase;
 }
+export interface GetMatrixColumnActionsEvent extends QuestionEventMixin, GetActionsEventMixin {
+  /**
+   * A matrix column for which the event is raised.
+   */
+  column: MatrixDropdownColumn;
+}
 export interface ElementContentVisibilityChangedEvent {
   /**
    * A survey element that was expanded or collapsed.

@@ -39,6 +39,12 @@
                     :question="question"
                   ></SvComponent>
                 </template>
+                <SvComponent
+                  v-if="cell.headerActions"
+                  :is="'sv-action-bar'"
+                  :model="cell.headerActions"
+                  :handleClick="false"
+                ></SvComponent>
               </SvComponent>
             </th>
             <td

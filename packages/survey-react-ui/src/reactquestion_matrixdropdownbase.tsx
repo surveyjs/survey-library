@@ -183,6 +183,9 @@ class SurveyQuestionMatrixTable extends SurveyElementBase<{ question: QuestionMa
           cell: cell, question: this.question, content: cellContent
         });
       }
+      if (cell.headerActions) {
+        cellContent = <>{cellContent}<SurveyActionBar model={cell.headerActions} handleClick={false}></SurveyActionBar></>;
+      }
     }
     if (cell.isActionsCell) {
       cellContent = (

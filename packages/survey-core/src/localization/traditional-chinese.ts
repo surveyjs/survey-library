@@ -349,6 +349,8 @@ export var traditionalChineseSurveyStrings = {
   filterDialogTitle: "篩選器",
   // [Auto-translated] "Search"
   filterSearchLabel: "搜尋",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "{0}條件",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "依{0}搜尋",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var traditionalChineseSurveyStrings = {
   richTextCopyLink: "複製連結",
   // [Auto-translated] "Edit link"
   richTextEditLink: "編輯連結",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://、https:// 或 mailto：",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "請輸入以 http://、https:// 或 mailto 開頭的連結："
 };

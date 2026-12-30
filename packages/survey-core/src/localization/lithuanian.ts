@@ -349,6 +349,8 @@ export var lithuaniaSurveyStrings = {
   filterDialogTitle: "Filtrai",
   // [Auto-translated] "Search"
   filterSearchLabel: "Paieška",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Sąlyga {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Paieška pagal {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var lithuaniaSurveyStrings = {
   richTextCopyLink: "Kopijuoti nuorodą",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Redagavimo nuoroda",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// arba mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Įveskite nuorodą, prasidedančią http://, https:// arba mailto:"
 };

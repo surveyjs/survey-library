@@ -398,7 +398,7 @@ survey.setVariables({}, true);
 
 ### Calculated Values
 
-Calculated values allow you to register an [expression](#expressions) under a required name. If the expression includes [questions](#question-values), [variables](#variables), or [functions](#built-in-functions), it is recalculated each time their values are changed.
+Calculated values allow you to register an [expression](#expressions) under a required name. The expression can use [question values](#question-values), [variables](#variables), and [functions](#built-in-functions).
 
 To configure a calculated value, define the [`calculatedValues`](https://surveyjs.io/form-library/documentation/api-reference/survey-data-model#calculatedValues) array in the survey JSON schema. Each object in this array supports the following properties:
 
@@ -1223,8 +1223,6 @@ const results = survey.validateExpressions({
 
 You can specify whether an individual survey element is visible, read-only, or required based on a condition. This functionality is built upon Boolean expressions. Such expressions evaluate to `true` or `false`.
 
-A survey parses and runs all expressions on startup. If a Boolean expression evaluates to `false`, the corresponding element becomes invisible (or read-only, or optional); if it evaluates to `true`, the element becomes visible (or enabled, or required). After any value used in an expression changes, the survey re-evaluates this expression.
-
 The table below shows examples of Boolean expressions. For a full list of operators available within expressions, refer to the [Supported Operators](#supported-operators) section.
 
 | Expression | Description |
@@ -1324,7 +1322,7 @@ const surveyJson = {
 
 ## Conditional Survey Logic (Triggers)
 
-Triggers allow you to implement additional logic that isn't related to [read-only or required state or visibility](#conditional-visibility). Each trigger is associated with an expression and an action. A survey re-evaluates this expression each time values used in it are changed. If the expression returns `true`, the survey performs the associated action.
+Triggers allow you to implement additional logic that isn't related to [read-only or required state or visibility](#conditional-visibility). Each trigger is associated with an expression and an action. If the expression returns `true`, the survey performs the associated action.
 
 The following triggers are available:
 
@@ -1338,7 +1336,7 @@ The following triggers are available:
 
 ### `complete`
 
-Completes the survey. The `expression` is evaluated only when a user switches to the next page.
+Completes the survey if its condition is met by the time a respondent attempts to advance to the next page.
 
 In the following code, a trigger completes the survey if the `"age"` question on this page has a value under 18:
 

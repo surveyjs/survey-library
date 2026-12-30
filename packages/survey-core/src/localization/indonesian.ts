@@ -349,6 +349,8 @@ export var indonesianStrings = {
   filterDialogTitle: "Filter",
   // [Auto-translated] "Search"
   filterSearchLabel: "Cari",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Kondisi untuk {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Cari berdasarkan {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var indonesianStrings = {
   richTextCopyLink: "Salin tautan",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Edit tautan",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https://, atau mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Masukkan tautan yang dimulai dengan http://, https://, atau mailto:"
 };

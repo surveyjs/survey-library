@@ -349,6 +349,8 @@ export var ukrainianSurveyStrings = {
   filterDialogTitle: "Фільтри",
   // [Auto-translated] "Search"
   filterSearchLabel: "Пошук",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Умова для {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Пошук за {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var ukrainianSurveyStrings = {
   richTextCopyLink: "Копіювати посилання",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редагувати посилання",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// або mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Введіть посилання, яке починається з http://, https:// або mailto:"
 };

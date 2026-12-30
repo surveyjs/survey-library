@@ -154,7 +154,7 @@ describe("container comments: the compare before a write", () => {
     matrixDetail: recordsPushed,
     fixedCell: fixedPushed,
     fixedDetail: fixedPushed,
-    composite: [step(1, 0, "5", "5"), step(1, 1, "x", "x"), step(1, 1, undefined, ""), step(1, 1, undefined, ""), step(1, 1, undefined, "")]
+    composite: fixedPushed
   };
   all.forEach(name => {
     test(titles[name] + ": the container's value pushed from code over a stored 5", () => {

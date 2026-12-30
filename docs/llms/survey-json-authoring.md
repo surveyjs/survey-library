@@ -1,6 +1,6 @@
 # SurveyJS survey JSON: an authoring guide
 
-Generated from survey-core 3.4.1 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
+Generated from survey-core 3.7.0 by `survey-utils generate-doc --llm-guide`. Do not hand-edit: every fact below is extracted from the library, and the next run overwrites this file.
 
 ## Output rules
 
@@ -15,7 +15,7 @@ When you are asked for a survey, reply with **one JSON object and nothing else**
 - Give every question a `name` that is unique in the document; it is the key in the result data.
 - An expression may only reference the `name` of a question that exists in the document.
 
-Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.4.1/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
+Before returning the JSON, check it against the survey definition schema and fix anything it rejects: https://unpkg.com/survey-core@3.7.0/surveyjs_definition.json. The schema catches unknown properties and malformed values; it does not catch every unknown question type, so still keep to the types listed below.
 
 ## The shape of a survey
 
@@ -240,7 +240,7 @@ A base class for all questions. Required: `name`.
 | `requiredIf` | `expression` |  | A Boolean expression. |
 | `resetValueIf` | `expression` |  | A Boolean expression. |
 | `setValueExpression` | `expression` |  | An expression that calculates the question value. |
-| `setValueIf` | `expression` |  | A Boolean expression. |
+| `setValueIf` | `expression` |  | A Boolean expression that controls when SurveyJS updates the question value. |
 | `visibleIf` | `expression` |  | A Boolean expression. |
 | `clearIfInvisible` | `default, none, onComplete, onHidden, onHiddenContainer` | `"default"` | Specifies when to clear the question value if the question becomes invisible. |
 | `descriptionLocation` | `default, underInput, underTitle, hidden` | `"default"` | Specifies where to display a question description. |
@@ -846,6 +846,7 @@ A class that describes the Ranking question type. Inherits the properties of `ch
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `selectToRankAreasLayout` | `horizontal, vertical` | `"horizontal"` | Specifies the layout of the ranked and unranked areas. |
+| `rankDropdownEnabled` | `boolean` | `false` | Specifies whether respondents can choose a rank from a drop-down list. |
 | `selectToRankEmptyRankedAreaText` *(loc)* | `string` |  | A placeholder displayed in the area for ranked choices. |
 | `selectToRankEmptyUnrankedAreaText` *(loc)* | `string` |  | A placeholder displayed in the area for unranked choices. |
 | `selectToRankEnabled` | `boolean` | `false` | Specifies whether users can select choices they want to rank. |
@@ -898,7 +899,7 @@ A class that describes the Rating Scale question type. Inherits the properties o
 
 The Rich Text question lets respondents format their answers with bold, italics, links, and lists. Inherits the properties of `comment`.
 
-[API](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel.md)
+[API](https://surveyjs.io/form-library/documentation/api-reference/questionrichtextmodel.md) · [Demo](https://surveyjs.io/form-library/examples/rich-text-question/)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |

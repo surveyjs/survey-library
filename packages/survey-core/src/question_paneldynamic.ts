@@ -155,9 +155,9 @@ export class QuestionPanelDynamicItem extends QuestionRecordItem {
     return this.panel.questions;
   }
   // A nested matrix of a panel not rendered keeps its rows unbuilt (initDataUI).
-  protected updateQuestionFromRecord(question: Question, record: any): void {
-    super.updateQuestionFromRecord(question, record);
-    question.initDataUI();
+  protected updateQuestionsFromRecord(questions: Array<Question>, record: any): void {
+    super.updateQuestionsFromRecord(questions, record);
+    questions.forEach(q => q.initDataUI());
   }
   // An onUpdatePanelCssClasses handler computes the panel's classes from its record: only the panel's own are dropped.
   protected onRecordChanged(): void {
@@ -874,7 +874,6 @@ export class QuestionPanelDynamicModel extends QuestionRecordsModel {
     return this.templateValue;
   }
   public getPanelInDesignMode() : PanelModel { return this.template; }
-  public getRecordTemplateElements(): Array<IElement> { return this.template.elements; }
   public getPanels(): Array<IPanel> {
     return [this.template];
   }

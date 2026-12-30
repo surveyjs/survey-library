@@ -349,6 +349,8 @@ export var romanianSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Caută",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Starea pentru {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Caută după {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var romanianSurveyStrings = {
   richTextCopyLink: "Copiază linkul",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Editează linkul",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// sau mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Introduceți un link care începe cu http://, https:// sau mailto:"
 };

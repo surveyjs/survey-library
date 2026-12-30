@@ -358,6 +358,24 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("library");
     });
 
+    test("the link popup shows a URL placeholder and adds a missing https://", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q", defaultValue: "docs" }] });
+      const editor = page.locator(area);
+      await editor.click();
+      await page.keyboard.press("Control+A");
+      await tool(page, "Link").click();
+      const dialog = page.locator(linkPopup).filter({ visible: true });
+      const urlInput = dialog.locator("input").nth(0);
+      await expect(urlInput).toHaveAttribute("placeholder", "https://example.com");
+      await expect(urlInput).toHaveValue("");
+      await urlInput.click();
+      await page.keyboard.type("surveyjs.io");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await commit(page);
+      expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
+    });
+
     test("a link keeps paragraphs, marks and the space at the edge, and undo reverts it", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       await setEditorHtml(page, "<p>one <strong>two</strong></p><p>three four</p>");
@@ -606,6 +624,42 @@ frameworks.forEach((framework) => {
       expect(data.m.r1.note).toBe("cell");
     });
 
+    test("clicking an always-visible toolbar button focuses the editor", async ({ page }) => {
+      await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
+      const editor = page.locator(area);
+      await expect(tool(page, "Bold")).toBeVisible();
+      await expect(editor).not.toBeFocused();
+      await tool(page, "Bold").click();
+      await expect(editor).toBeFocused();
+      await page.keyboard.type("hi");
+      await commit(page);
+      expect(await questionValue(page)).toBe("<strong>hi</strong>");
+
+      await page.locator("body").click({ position: { x: 2, y: 2 } });
+      await expect(editor).not.toBeFocused();
+      await tool(page, "Italic").click();
+      await expect(editor).toBeFocused();
+    });
+
+    test("a toolbar click restores the caret after the editor loses focus", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [
+          { type: "richtext", name: "q", defaultValue: "Rich Text" },
+          { type: "text", name: "other" }
+        ]
+      });
+      const editor = page.locator(area);
+      const other = page.locator("[data-name='other'] input");
+      await expect(editor).toContainText("Rich Text");
+      await placeCaret(editor, "Ri");
+      await other.click();
+      await expect(editor).not.toBeFocused();
+      await expect(other).toBeFocused();
+      await tool(page, "Bold").click();
+      await expect(editor).toBeFocused();
+      expect(await caretOffset(editor)).toBe(2);
+    });
+
     test("toolbar modes show and hide the formatting buttons", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       const editor = page.locator(area);
@@ -784,6 +838,20 @@ async function selectText(editor: Locator, start: string, end: string): Promise<
       root.dispatchEvent(new Event("selectionchange"));
     }
   }, { start, end });
+}
+
+async function caretOffset(editor: Locator): Promise<number> {
+  return editor.evaluate((element) => {
+    const root = element as HTMLElement;
+    const owner = root.getRootNode() as any;
+    const selection = typeof owner.getSelection === "function" ? owner.getSelection() : document.getSelection();
+    if (!selection || selection.rangeCount === 0) return -1;
+    const range = selection.getRangeAt(0);
+    const probe = range.cloneRange();
+    probe.selectNodeContents(root);
+    probe.setEnd(range.startContainer, range.startOffset);
+    return probe.toString().length;
+  });
 }
 
 async function placeCaret(editor: Locator, before: string): Promise<void> {

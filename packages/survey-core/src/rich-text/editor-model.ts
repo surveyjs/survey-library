@@ -576,11 +576,22 @@ export class RichTextEditorModel {
   }
 
   private restoreSelection(): void {
-    if (!this.element || !this.saved) return;
+    if (!this.element) return;
+    // Focusing a blurred editor lets the browser put the caret at the start.
+    // Keep the range from before that focus, then put it back.
+    const range = this.saved && this.element.contains(this.saved.commonAncestorContainer)
+      ? this.saved.cloneRange()
+      : undefined;
+    const keepTypingStyle = this.focused && !!range && !!this.typingStyle && this.isTypingCaret(range);
     this.element.focus();
+    if (!range) {
+      this.placeCaretAtEnd();
+      return;
+    }
+    this.saved = range;
     // Selecting the same caret again drops the browser's typing style.
-    if (this.typingStyle && this.isTypingCaret(this.saved)) return;
-    selectRange(this.saved);
+    if (keepTypingStyle) return;
+    selectRange(range);
   }
 
   private isTypingCaret(range: Range): boolean {
@@ -714,7 +725,7 @@ export class RichTextEditorModel {
       focusFirstQuestionAutomatic: false,
       widthMode: "responsive",
       elements: [
-        { type: "text", name: "url", title: this.getString("richTextLinkUrl"), titleLocation: "top", textUpdateMode: "onTyping" },
+        { type: "text", name: "url", title: this.getString("richTextLinkUrl"), placeholder: this.getString("richTextLinkPlaceholder"), titleLocation: "top", textUpdateMode: "onTyping" },
         { type: "text", name: "text", title: this.getString("richTextLinkText"), titleLocation: "top", textUpdateMode: "onTyping" }
       ]
     });
@@ -1043,6 +1054,7 @@ export class RichTextEditorModel {
     const textQuestion = survey.getQuestionByName("text");
     const remove = survey.navigationBar.getActionById("rich-text-remove-link");
     urlQuestion.title = this.getString("richTextLinkUrl");
+    urlQuestion.placeholder = this.getString("richTextLinkPlaceholder");
     textQuestion.title = this.getString("richTextLinkText");
     if (remove) remove.title = this.getString("richTextRemoveLink");
     urlQuestion.clearErrors();
@@ -1062,7 +1074,7 @@ export class RichTextEditorModel {
     if (!survey) return true;
     const urlQuestion = survey.getQuestionByName("url");
     const textQuestion = survey.getQuestionByName("text");
-    const url = String(urlQuestion.value || "").trim();
+    const url = completeLinkUrl(String(urlQuestion.value || "").trim());
     urlQuestion.clearErrors();
     if (url && !schemeAllowed(hrefScheme(url))) {
       urlQuestion.addError(this.getString("richTextLinkInvalid"));
@@ -2649,6 +2661,17 @@ function soleEditorLink(text: string): string | undefined {
   const links = collectEditorLinks(value);
   if (links.length !== 1 || links[0].start !== 0 || links[0].end !== value.length) return undefined;
   return links[0].url;
+}
+
+const LINK_EMAIL = /^[^\s@\/\\:?#]+@[^\s@\/\\:?#.]+(\.[^\s@\/\\:?#.]+)+$/;
+const LINK_HOST = /^[^\s@\/\\:?#.]+(\.[^\s@\/\\:?#.]+)+(:\d+)?([\/?#]\S*)?$/;
+
+// Adds the scheme that the user left out. The host needs a dot: a single word is more likely a mistake.
+// "example.com:8080" has no scheme, although hrefScheme finds one. A backslash is a Windows path.
+function completeLinkUrl(url: string): string {
+  if (schemeAllowed(hrefScheme(url))) return url;
+  if (LINK_EMAIL.test(url)) return "mailto:" + url;
+  return LINK_HOST.test(url) ? "https://" + url : url;
 }
 
 function linkLabel(url: string, label: string | undefined): string {

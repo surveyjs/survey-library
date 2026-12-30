@@ -349,6 +349,8 @@ export var greekSurveyStrings = {
   filterDialogTitle: "Φίλτρα",
   // [Auto-translated] "Search"
   filterSearchLabel: "Αναζήτηση",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Προϋπόθεση για {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Αναζήτηση κατά {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var greekSurveyStrings = {
   richTextCopyLink: "Αντιγραφή συνδέσμου",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Σύνδεσμος επεξεργασίας",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// ή ταχυδρομικά:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Εισάγετε έναν σύνδεσμο που ξεκινά με http://, https:// ή mailto:"
 };

@@ -349,6 +349,8 @@ export var russianSurveyStrings = {
   filterDialogTitle: "Фильтры",
   // [Auto-translated] "Search"
   filterSearchLabel: "Поиск",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Условие для {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Поиск по {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var russianSurveyStrings = {
   richTextCopyLink: "Скопировать ссылку",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Редактировать ссылку",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// или mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Введите ссылку, которая начинается с http://, https:// или mailto:"
 };

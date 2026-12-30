@@ -349,6 +349,8 @@ export var slovakSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Vyhľadávanie",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Podmienka {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Vyhľadávanie podľa {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var slovakSurveyStrings = {
   richTextCopyLink: "Kopírovať odkaz",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Odkaz na úpravu",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// alebo mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Zadajte odkaz, ktorý začína na http://, https:// alebo mailto:"
 };

@@ -514,7 +514,7 @@ describe("the completion pass judges only the questions a record answers", () =>
       { type: "text", name: "q1", visibleIf: "{panel.k} > 0" }, { type: "text", name: "q2", visibleIf: "{panel.k} > 1" }] },
     { type: "text", name: "q3", visibleIf: "{flag} = 1" },
     { type: "text", name: "q4", visibleIf: "{panel.k} > 3" },
-    { type: "text", name: "q5", visibleIf: "{panel.k} > 4", showCommentArea: true }] }] });
+    { type: "dropdown", name: "q5", choices: [1], visibleIf: "{panel.k} > 4", showCommentArea: true }] }] });
   const createRecord = (i: number): any => {
     const record: any = { show: i % 3 === 0 ? "yes" : "no", k: i % 6 };
     if (i % 2 === 0) {

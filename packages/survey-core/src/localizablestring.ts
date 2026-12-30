@@ -11,7 +11,7 @@ import type { HashTable } from "./helpers";
 export interface ILocalizableOwner {
   getLocale(): string;
   getMarkdownHtml(text: string, name: string, item?: any): string;
-  getProcessedText(text: string, context?: any): string;
+  getProcessedText(text: string, context?: any, encodeHtml?: boolean): string;
   getRenderer(name: string, item?: ItemValue): string;
   getRendererContext(locStr: LocalizableString, item?: ItemValue): any;
   getAllowLineBreaks?(name: string): boolean;
@@ -93,6 +93,8 @@ export class LocalizableString implements ILocalizableString {
   // The owner shows the raw text processed in its own way and checks more than the text's names
   // (SurveyModel's completedHtml): every refresh calls onRenderedTextChanged, whatever the string renders
   public isProcessedByOwner: boolean;
+  // The text is HTML markup: the values inserted into it are encoded
+  public isHtmlMarkup: boolean;
   public storeDefaultText: boolean;
   public serializeCallBackText: boolean;
   // oldValue/newValue: the text in the current locale; locChange: the text in the locale that changed.
@@ -230,7 +232,7 @@ export class LocalizableString implements ILocalizableString {
     const pureText = this.pureText;
     let res = pureText;
     if (res && this.owner && this.owner.getProcessedText && res.indexOf("{") > -1) {
-      res = this.owner.getProcessedText(res);
+      res = this.owner.getProcessedText(res, undefined, this.isHtmlMarkup);
     }
     if (this.onGetTextCallback) res = this.onGetTextCallback(res, pureText);
     return res;

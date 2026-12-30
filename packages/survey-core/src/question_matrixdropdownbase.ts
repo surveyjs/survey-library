@@ -806,7 +806,7 @@ export class MatrixDropdownRowModelBase extends QuestionRecordItem implements IL
   private fillQuestionFromStoredFields(question: Question, record: any): void {
     const name = question.getValueName();
     if (this.getRecordFieldValue(record, name) !== undefined || !!record && record[Helpers.getCommentKey(name)] !== undefined) {
-      this.updateQuestionFromRecord(question, record);
+      this.updateQuestionsFromRecord([question], record);
     }
   }
   // A row that edits a survey element reads the element's property, not the record.
@@ -1447,8 +1447,6 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
     return !!pnl ? [pnl] : null;
   }
   public getPanelInDesignMode(): PanelModel { return this.detailPanelMode !== "none" ? this.detailPanel : null; }
-  // Not detailPanel: it creates the panel
-  public getRecordTemplateElements(): Array<IElement> { return !!this.detailPanelValue ? this.detailPanelValue.elements : []; }
   /**
    * An array of survey elements (questions and panels) to be displayed in detail sections.
    *

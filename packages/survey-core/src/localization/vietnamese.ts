@@ -349,6 +349,8 @@ export var vietnameseSurveyStrings = {
   filterDialogTitle: "Bộ lọc",
   // [Auto-translated] "Search"
   filterSearchLabel: "Tìm kiếm",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Điều kiện cho {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Tìm kiếm theo {0}",
   // [Auto-translated] "{0} or {1}"
@@ -495,8 +497,6 @@ export var vietnameseSurveyStrings = {
   richTextCopyLink: "Sao chép liên kết",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Chỉnh sửa liên kết",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// hoặc mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Nhập liên kết bắt đầu bằng http://, https:// hoặc mailto:"
 };

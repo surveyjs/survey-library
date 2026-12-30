@@ -17,6 +17,30 @@ export class TextPreProcessorValue {
   public element: any;
 }
 
+// "=" is encoded everywhere: without it a value can't add an event handler, wherever the placeholder is in a tag
+const htmlEntities: { [index: string]: string } = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;", "=": "&#61;" };
+// "javascript:" the way browsers read it: they skip control characters and spaces.
+// An unquoted attribute has them encoded (&#9;)
+const scriptUrlRegex = new RegExp("^" + "javascript:".split("").map(ch => "(?:[\\x00-\\x20]|&#\\d+;)*" + ch).join(""), "i");
+
+// Encodes a value inserted into HTML markup between textBefore and textAfter
+function encodeHtmlValue(value: any, textBefore: string, textAfter: string): string {
+  let res = String(value).replace(/[&<>"'=]/g, ch => htmlEntities[ch]);
+  // Is it inside an attribute value? The last "=" is enough: a script URL has no "=" before its scheme
+  const attr = /^\s*(?:"([^"]*)|'([^']*)|([^\s"'>]*))$/.exec(textBefore.substring(textBefore.lastIndexOf("=") + 1));
+  if (!attr || textBefore.indexOf("=") < 0) return res;
+  if (attr[3] !== undefined) {
+    // No quotes: a space would end the value and start a new attribute
+    res = res.replace(/[\s`]/g, ch => "&#" + ch.charCodeAt(0) + ";");
+  }
+  const start = attr[1] || attr[2] || attr[3] || "";
+  // Script URLs written by the survey author are kept
+  if (!scriptUrlRegex.test(start) && scriptUrlRegex.test(start + res + textAfter)) {
+    res = "unsafe:" + res;
+  }
+  return res;
+}
+
 export class TextPreProcessor implements ITextProcessor {
   private _unObservableValues: any = [undefined];
   private get hasAllValuesOnLastRunValue(): boolean {
@@ -27,7 +51,7 @@ export class TextPreProcessor implements ITextProcessor {
   }
   public onProcess: (textValue: TextPreProcessorValue) => void;
   public process(text: string, returnDisplayValue?: boolean, doEncoding?: boolean,
-    replaceUndefinedValues?: boolean): string {
+    replaceUndefinedValues?: boolean, encodeHtml?: boolean): string {
     this.hasAllValuesOnLastRunValue = true;
     if (!text) return text;
     if (!this.canProcess()) return text;
@@ -53,7 +77,12 @@ export class TextPreProcessor implements ITextProcessor {
           if (doEncoding) {
             replacedValue = encodeURIComponent(replacedValue);
           }
-          text = text.substring(0, item.start) + replacedValue + text.substring(item.end + 1);
+          const textBefore = text.substring(0, item.start);
+          const textAfter = text.substring(item.end + 1);
+          if (encodeHtml) {
+            replacedValue = encodeHtmlValue(replacedValue, textBefore, textAfter);
+          }
+          text = textBefore + replacedValue + textAfter;
         }
       }
     }
@@ -76,7 +105,7 @@ export class TextPreProcessor implements ITextProcessor {
   }
   public processTextEx(params: ITextProcessorProp): ITextProcessorResult {
     const res = { hasAllValuesOnLastRun: true, text: params.text };
-    res.text = this.process(params.text, params.returnDisplayValue, params.doEncoding, params.replaceUndefinedValues);
+    res.text = this.process(params.text, params.returnDisplayValue, params.doEncoding, params.replaceUndefinedValues, params.encodeHtml);
     res.hasAllValuesOnLastRun = this.hasAllValuesOnLastRun;
     return res;
   }
@@ -98,32 +127,32 @@ export class TextPreProcessor implements ITextProcessor {
     return res;
   }
   private static getItems(text: string): Array<TextPreProcessorItem> {
-    var items = [];
-    var length = text.length;
-    var start = -1;
+    const items: Array<TextPreProcessorItem> = [];
+    // JSON or an event handler can give a number or an object: it has no names
+    if (typeof text !== "string") return items;
     const startBrace = settings.expressionVariableDelimiters.start;
     const endBrace = settings.expressionVariableDelimiters.end;
-    const startLen = startBrace.length;
-    const endLen = endBrace.length;
-    for (var i = 0; i < length; i++) {
-      if (text.substring(i, i + startLen) === startBrace) {
-        start = i;
-        i += startLen - 1;
-        continue;
-      }
-      if (text.substring(i, i + endLen) === endBrace) {
-        if (start > -1) {
-          var item = new TextPreProcessorItem();
+    let start = -1;
+    let nextStart = text.indexOf(startBrace);
+    let nextEnd = text.indexOf(endBrace);
+    while(nextEnd > -1) {
+      // The start delimiter wins when both are at the same position
+      const isStart = nextStart > -1 && nextStart <= nextEnd;
+      const pos = isStart ? nextStart + startBrace.length : nextEnd + endBrace.length;
+      if (isStart) {
+        start = nextStart;
+      } else {
+        if (start > -1 && TextPreProcessor.isValidItemName(text.substring(start + startBrace.length, nextEnd))) {
+          const item = new TextPreProcessorItem();
           item.start = start;
-          item.end = i + endLen - 1;
-          if (TextPreProcessor.isValidItemName(text.substring(start + startLen, i))) {
-            items.push(item);
-          }
+          item.end = pos - 1;
+          items.push(item);
         }
         start = -1;
-        i += endLen - 1;
-        continue;
       }
+      // Delimiters do not overlap: the search goes on after the one just read
+      if (nextStart > -1 && nextStart < pos) nextStart = text.indexOf(startBrace, pos);
+      if (nextEnd < pos) nextEnd = text.indexOf(endBrace, pos);
     }
     return items;
   }

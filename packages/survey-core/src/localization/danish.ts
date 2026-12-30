@@ -349,6 +349,8 @@ export var danishSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Søg",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Betingelse for {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Søg efter {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var danishSurveyStrings = {
   richTextCopyLink: "Kopier link",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediger link",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Indtast et link, der starter med http://, https:// eller mailto:"
 };

@@ -29,7 +29,7 @@ export interface IHiddenAnswerTrackerOwner {
   isRecordInputContainerVisible(visibility: IRecordElementVisibility, q: Question): boolean;
   getQuestionsByValueName(name: string): Array<Question>;
   isRecordAnswerShared(index: number, q: Question, isShown: (other: Question) => boolean): boolean;
-  removeRecordAnswer(record: any, cleared: any, name: string): any;
+  removeRecordAnswer(record: any, cleared: any, question: Question): any;
   writeRecordChanges(changes: Array<{ index: number, record: any }>): void;
   // The built objects with the key their record's hidden-answer state is kept under.
   forEachBuiltRecordItem(func: (key: any, item: QuestionRecordItem) => void): void;
@@ -152,7 +152,7 @@ export class HiddenAnswerTracker implements IRecordIndexFollower {
         const isShared = (): boolean => owner.isRecordAnswerShared(index, q, (other: Question): boolean =>
           (state[inputs.get(other)] ?? this.getRecordInputFlags(visibility, other)) === getHiddenAnswerFlags(true, true));
         if (!prevState || !this.isHiddenAnswerCleared(q, prevState[inputKey], flags, isShared)) return;
-        cleared = owner.removeRecordAnswer(record, cleared, q.getValueName());
+        cleared = owner.removeRecordAnswer(record, cleared, q);
       });
       states.set(key, state);
       return cleared;

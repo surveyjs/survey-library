@@ -349,6 +349,8 @@ export var norwegianSurveyStrings = {
   filterDialogTitle: "Filtre",
   // [Auto-translated] "Search"
   filterSearchLabel: "Søk",
+  // [Auto-translated] "Condition for {0}"
+  filterConditionLabel: "Betingelse for {0}",
   // [Auto-translated] "Search by {0}"
   filterSearchPlaceholder: "Søk etter {0}",
   // [Auto-translated] "{0} or {1}"
@@ -513,8 +515,6 @@ export var norwegianSurveyStrings = {
   richTextCopyLink: "Kopier lenke",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Rediger lenke",
-  // [Auto-translated] "http://, https://, or mailto:"
-  richTextLinkPlaceholder: "http://, https:// eller mailto:",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
   richTextLinkInvalid: "Skriv inn en lenke som starter med http://, https:// eller mailto:"
 };

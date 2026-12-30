@@ -8,6 +8,7 @@ import { QuestionMatrixDropdownRenderedCell, QuestionMatrixDropdownRenderedRow }
 import { readOnlyViewEmptyText } from "../src/question";
 import { QuestionPanelDynamicModel } from "../src/question_paneldynamic";
 import { ChoicesRestful } from "../src/choicesRestful";
+import { RendererFactory } from "../src/rendererFactory";
 export * from "../src/localization/german";
 
 // Issue #12672: a read-only cell in view mode shows its text without a question object.
@@ -483,6 +484,28 @@ describe("matrix cells without a question in view mode", () => {
     };
     expect(getErrorRows(0), "its own row").toEqual([true, false]);
     expect(getErrorRows(-1), "the previous row").toEqual([true, false]);
+  });
+
+  describe("a renderer registered for the view mode", () => {
+    const hasQuestions = (questionType: string, renderer: string): Array<boolean> => {
+      RendererFactory.Instance.registerRenderer(questionType, "view", renderer);
+      try {
+        const survey = createSurvey({ columns: [{ name: "a", cellType: "text" }, { name: "b", cellType: "comment" }] });
+        survey.data = { matrix: [{ a: 1, b: 2 }] };
+        const cells = getDataCells(getDataRows(getMatrix(survey))[0]);
+        cells.filter(cell => cell.hasQuestion).forEach(cell => expect(cell.question.getComponentName()).toBe(renderer));
+        return cells.map(cell => cell.hasQuestion);
+      } finally {
+        RendererFactory.Instance.unregisterRenderer(questionType, "view");
+      }
+    };
+    test("the cells are text with the renderer of a UI package", () => {
+      ["sv-question-view", "question-view-question", "survey-question-view"].forEach(name => expect(hasQuestions("question", name), name).toEqual([false, false]));
+    });
+    test("the cells get their questions, which a custom renderer shows", () => {
+      expect(hasQuestions("question", "my-view")).toEqual([true, true]);
+      expect(hasQuestions("text", "my-text-view")).toEqual([true, false]);
+    });
   });
 
   describe("the questions that format the values of a column", () => {

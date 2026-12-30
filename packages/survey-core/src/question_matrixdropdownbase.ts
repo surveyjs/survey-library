@@ -24,7 +24,6 @@ import { QuestionMatrixDropdownRenderedRow, QuestionMatrixDropdownRenderedTable 
 import { ConditionRunner } from "./conditions/conditionRunner";
 import { MatrixRenderedTableHost } from "./matrix-rendered-table-host";
 import { MatrixColumnStateEvaluator } from "./matrix-column-state";
-import { RendererFactory } from "./rendererFactory";
 import { IObjectValueContext, IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo } from "./conditions/conditionProcessValue";
 import { ValidationContext } from "./question";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
@@ -45,6 +44,9 @@ import type { QuestionExpressionModel } from "./question_expression";
 const cellQuestionEvents = ["onQuestionCreated", "onMatrixCellCreating", "onMatrixCellCreated", "onAfterRenderMatrixCell",
   "onAfterRenderQuestionInput", "onUpdateQuestionCssClasses", "onUpdateMatrixCellCss", "onGetQuestionDisplayValue",
   "onGetExpressionDisplayValue", "onElementWrapperComponentName", "onElementWrapperComponentData"];
+/* The components that show the text of a question in view mode: no registered one, and those of React (and JS), Angular and Vue.
+   A cell shown as text looks the same. A component an application registers instead gets the question of each cell. */
+const textViewRenderers = ["default", "sv-question-view", "question-view-question", "survey-question-view"];
 // The properties that make a cell depend on more than its value (isTextQuestion).
 const dynamicCellProperties = /(If|Expression|FromQuestion)$|^(expression|showOtherItem|showCommentArea)$/;
 
@@ -1710,7 +1712,7 @@ export class QuestionMatrixDropdownModelBase extends QuestionRecordsModel implem
   }
   private isTextQuestion(question: Question): boolean {
     let res = this.canRebindTemplateQuestion(question) && question["supportsQuestionView"] && question.isViewMode &&
-      question.getComponentName() === RendererFactory.Instance.getRenderer("question", "view") &&
+      textViewRenderers.indexOf(question.getComponentName()) > -1 &&
       ["onHidden", "onHiddenContainer"].indexOf(question["getClearIfInvisible"]()) < 0;
     // An expression, or a placeholder in a string ({row.x}), has a value of its own in each row.
     JSON.stringify(question.toJSON(), (key: string, val: any): any => {

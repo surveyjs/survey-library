@@ -8014,6 +8014,21 @@ describe("Survey", () => {
     expect(qTest.isVisible, "isContainerReady returns true").toBe(true);
   });
 
+  test("visibleIf that compares a date does not change the stored date, in any order of elements", () => {
+    const from = { type: "text", name: "from", inputType: "datetime-local" };
+    const end = { type: "expression", name: "end", expression: "dateAdd({from}, 90, 'minutes')" };
+    const q1 = { type: "text", name: "q1", visibleIf: "{end} >= '2026-12-30'" };
+    const q2 = { type: "text", name: "q2", visibleIf: "{end} > '2026-12-30T10:00'" };
+    [[from, end, q1, q2], [from, end, q2, q1], [q1, q2, end, from]].forEach(elements => {
+      const survey = new SurveyModel({ elements: elements });
+      const order = elements.map(el => el.name).join(", ");
+      survey.setValue("from", "2026-12-30T14:35");
+      expect(survey.getValue("end"), order).toEqual(new Date(2026, 11, 30, 16, 5));
+      expect(survey.runExpression("dateDiff({from}, {end}, 'minutes')"), order).toBe(90);
+      expect(survey.getQuestionByName("q1").isVisible, "q1: " + order).toBe(true);
+      expect(survey.getQuestionByName("q2").isVisible, "q2: " + order).toBe(true);
+    });
+  });
   test("Use 'question' in function context", () => {
     function isFirstLastChoiceSelected(params): boolean {
       if (!this.question || question.isEmpty()) return false;

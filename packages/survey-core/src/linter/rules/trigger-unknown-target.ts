@@ -53,10 +53,10 @@ function isAcceptedTarget(ref: ParsedRef, kind: TargetKind): boolean {
   if (kind === "page") return ref.resolvedKind === "page";
   const record = ref.resolvedTo;
   if (kind === "question") {
-    // navigation resolves by name only: a valueName hit or a "-total" data key is
-    // not a navigable element, so require the record's own name to match the root
-    return ref.resolvedKind === "element" && !!record && record.kind === "question" &&
-      equalsCI(record.name, ref.segments[0].name);
+    // navigation resolves a single name by name only: a valueName hit or a "-total" data key is
+    // not a navigable element. A path starts with the data key, as in an expression
+    const root = !!record && ref.segments.length > 1 && record.valueName || record?.name;
+    return ref.resolvedKind === "element" && record?.kind === "question" && equalsCI(root, ref.segments[0].name);
   }
   if (ref.resolvedKind === "calculatedValue" || ref.resolvedKind === "knownVariable" ||
     ref.resolvedKind === "builtInVariable" || ref.resolvedKind === "comment") return true;

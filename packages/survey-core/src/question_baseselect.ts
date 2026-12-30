@@ -1,5 +1,5 @@
 import { pushDataToQuestions } from "./data/data-questions";
-import type { ChangedKeys } from "./conditions/conditionProcessValue";
+import { ChangedKeys, getQuestionByPath } from "./conditions/conditionProcessValue";
 import { JsonObjectProperty, Serializer } from "./jsonobject";
 import { property, propertyArray } from "./decorators";
 import { SurveyError } from "./survey-error";
@@ -1967,9 +1967,17 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
     }
     this.carryForwardQuestion = null;
     if (this.choicesFromQuestion && data) {
-      this.carryForwardQuestion = <Question>data.findQuestionByName(this.choicesFromQuestion);
+      this.carryForwardQuestion = <Question>data.findQuestionByName(this.choicesFromQuestion) || this.findCarryForwardQuestionByPath(data);
     }
     return this.carryForwardQuestion;
+  }
+  // The source may be in a component, but only of the survey or of this question's own record: another record can be removed.
+  private findCarryForwardQuestionByPath(data: ISurveyData): Question {
+    // The survey or the record that a question, or the component around it, belongs to
+    const getHolder = (obj: any): any => !!obj?.contentPanel ? getHolder(obj.data) : obj;
+    const res = <Question>getQuestionByPath(this.choicesFromQuestion, (<any>data).getValueGetterContext());
+    const holder = getHolder(res?.data);
+    return !!holder && (holder === this.survey || holder === getHolder(data)) ? res : null;
   }
   private getQuestionWithChoicesCore(question: Question): QuestionSelectBase {
     if (!!question && !!question.visibleChoices && (Serializer.isDescendantOf(question.getType(), "selectbase")) && question !== this)

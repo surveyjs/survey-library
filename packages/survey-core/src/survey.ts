@@ -40,7 +40,7 @@ import { CalculatedValue } from "./calculatedValue";
 import { QuestionExpressionModel } from "./question_expression";
 import { PageModel } from "./page";
 import { TextContextProcessor, TextPreProcessorValue } from "./textPreProcessor";
-import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterNameInfo, PropertyGetterContext, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
+import { IValueGetterContext, IValueGetterContextGetValueParams, IValueGetterInfo, IValueGetterNameInfo, getQuestionByPath, PropertyGetterContext, ValueGetter, ValueGetterContextCore, VariableGetterContext } from "./conditions/conditionProcessValue";
 import { ChangedKeys } from "./conditions/conditionProcessValue";
 import { getBuiltInVariableNames, getBuiltInVariableValue } from "./conditions/builtInVariables";
 import { surveyLocalization } from "./surveyStrings";
@@ -5306,7 +5306,7 @@ export class SurveyModel extends SurveyElementCore
   }
   private doSkipOnPrevPage(curElement: IElement): boolean {
     const toEl = curElement || this.currentPage;
-    const skipped = this.skippedPages.find(sp => sp.to === toEl);
+    const skipped = this.skippedPages.find(sp => sp.to === toEl && sp.from !== toEl);
     let elTo: any = undefined;
     if (!!skipped) {
       this.skippedPages.splice(this.skippedPages.indexOf(skipped), 1);
@@ -6096,7 +6096,7 @@ export class SurveyModel extends SurveyElementCore
     if (options.errors) {
       var hasToFocus = this.autoFocusFirstError;
       for (var name in options.errors) {
-        var question = self.getQuestionByName(name);
+        var question = self.findQuestionByPath(name);
         if (question && question["errors"]) {
           isValid = false;
           question.addError(new CustomError(options.errors[name], this));
@@ -7142,6 +7142,10 @@ export class SurveyModel extends SurveyElementCore
   }
   findQuestionByName(name: string): IQuestion {
     return this.getQuestionByName(name);
+  }
+  // A question's name, or the path an expression reads it by: "address.city", "people[0].name"
+  private findQuestionByPath(name: string, caseInsensitive?: boolean): Question {
+    return this.getQuestionByName(name, caseInsensitive) || <Question>getQuestionByPath(name, this.getValueGetterContext());
   }
   getEditingSurveyElement(): Base { return this.editingObjValue; }
   /**
@@ -9528,7 +9532,7 @@ export class SurveyModel extends SurveyElementCore
    * @see autoFocusFirstQuestion
    */
   public focusQuestion(name: string): boolean {
-    return this.focusQuestionByInstance(this.getQuestionByName(name, true));
+    return this.focusQuestionByInstance(this.findQuestionByPath(name, true));
   }
   focusQuestionByInstance(question: Question, onError: boolean = false): boolean {
     // A hidden page cannot become current, so a question there would never be focused and its pending
@@ -9538,13 +9542,13 @@ export class SurveyModel extends SurveyElementCore
     if (oldQuestion === question) return false;
     this.focusingQuestionInfo = { question: question, onError: onError };
     const curElement = this.currentSingleElement;
-    this.skippedPages.push({ from: curElement || this.currentPage, to: curElement ? question : question.page });
+    this.skippedPages.push({ from: curElement || this.currentPage, to: !curElement ? question.page : this.isSingleVisibleInput ? question : question.rootParentQuestion });
     const isNeedWaitForPageRendered = this.activePage !== question.page && !question.page.isStartPage;
     if (isNeedWaitForPageRendered) {
       this.currentPage = <PageModel>question.page;
     }
     if (this.isSingleVisibleQuestion && !this.isDesignMode) {
-      this.currentSingleElement = question;
+      this.currentSingleElement = question.rootParentQuestion;
     }
     if (!isNeedWaitForPageRendered) {
       this.focusQuestionInfo();

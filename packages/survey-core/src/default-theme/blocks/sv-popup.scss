@@ -57,7 +57,8 @@ sv-popup {
   position: absolute;
   z-index: 1;
   top: var(--sjs2-spacing-x200);
-  right: var(--sjs2-spacing-x200);
+  inset-inline-end: var(--sjs2-spacing-x200);
+  inset-inline-start: auto;
   padding: var(--sjs2-spacing-x100);
   display: flex;
   align-items: center;
@@ -233,8 +234,25 @@ sv-popup {
 }
 
 .sv-popup__body-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sjs2-spacing-x050);
   @include sjs2--typography--medium-strong;
-  color: $foreground;
+  color: var(--sjs2-color-fg-basic-primary);
+}
+
+.sv-popup__body-header-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: start;
+  // The close button is absolute, x200 from the inline end, so it covers the end of the title row.
+  padding-inline-end: calc(var(--sjs2-spacing-x100) * 2 + var(--sjs2-size-x300) + var(--sjs2-spacing-x100));
+}
+
+.sv-popup__body-header-description {
+  @include sjs2--typography--small;
+  color: var(--sjs2-color-fg-basic-secondary);
 }
 
 .sv-popup__body-footer {
@@ -407,14 +425,8 @@ sv-popup {
 
   .sv-popup__body-header {
     padding: calc(var(--sjs2-spacing-x200) + var(--sjs2-spacing-x050)) var(--sjs2-spacing-x200);
-    padding-inline-end: calc(var(--sjs2-spacing-x200) + var(--sjs2-size-x500));
   }
   .sv-popup__close-button {
-    top: var(--sjs2-spacing-x200);
-    // At the end of the header, where its padding-inline-end leaves room. inset-inline-start resets
-    // the base rule's right: in a right-to-left survey.
-    inset-inline-start: auto;
-    inset-inline-end: var(--sjs2-spacing-x200);
     box-sizing: border-box;
     width: var(--sjs2-size-x500);
     height: var(--sjs2-size-x500);

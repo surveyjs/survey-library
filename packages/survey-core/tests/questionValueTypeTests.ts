@@ -491,6 +491,7 @@ describe("getQuestionValueTypeInfo agrees with Question.getValueType()", () => {
       { multiSelect: true, choices: [{ value: "a", imageLink: "a.png" }] }],
     rating: [{}, { rateValues: ["low", "high"] }],
     slider: [{}, { sliderType: "range" }],
+    datetimepicker: [{}, { selectionMode: "range" }],
   };
   function isExportedClass(obj: any): boolean {
     return Object.keys(SurveyCore).some(key => (<any>SurveyCore)[key] === obj.constructor);

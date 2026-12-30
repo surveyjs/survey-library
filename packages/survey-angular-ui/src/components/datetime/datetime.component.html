@@ -1,0 +1,32 @@
+<div *ngIf="model.hasDateTimeTabs" [class]="model.dateTimeTabsRootCss">
+  <div class="sv-datetime__tabs" role="tablist">
+    <button *ngFor="let tab of tabs" type="button" role="tab"
+      [attr.id]="model.getDateTimeTabId(tab)"
+      [attr.aria-selected]="model.dateTimeTab === tab"
+      [attr.aria-controls]="model.getDateTimeTabPanelId(tab)"
+      [attr.tabindex]="model.dateTimeTab === tab ? 0 : -1"
+      [class]="'sv-datetime__tab' + (model.dateTimeTab === tab ? ' sv-datetime__tab--selected' : '')"
+      (click)="model.selectDateTimeTab(tab)"
+      (keydown)="model.onDateTimeTabKeyDown($event)">
+      <span class="sv-datetime__tab-text">{{ tab === 'date' ? model.dateTimeDateTabText : model.dateTimeTimeTabText }}</span>
+    </button>
+  </div>
+  <div class="sv-datetime__panels">
+    <div role="tabpanel" [attr.id]="model.getDateTimeTabPanelId('date')" [attr.aria-labelledby]="model.getDateTimeTabId('date')"
+      [class]="'sv-datetime__date' + (model.dateTimeTab !== 'date' ? ' sv-datetime__panel--hidden' : '')">
+      <sv-ng-calendar [model]="model.calendarViewModel"></sv-ng-calendar>
+    </div>
+    <div role="tabpanel" [attr.id]="model.getDateTimeTabPanelId('time')" [attr.aria-labelledby]="model.getDateTimeTabId('time')"
+      [class]="'sv-datetime__time' + (model.dateTimeTab !== 'time' ? ' sv-datetime__panel--hidden' : '')">
+      <sv-ng-time-sections *ngIf="model.timeView === 'columns'" [model]="model.timeSectionsModel"></sv-ng-time-sections>
+      <sv-ng-list *ngIf="model.timeView !== 'columns'" [model]="model.timeListModel"></sv-ng-list>
+    </div>
+  </div>
+</div>
+<div *ngIf="!model.hasDateTimeTabs" class="sv-datetime">
+  <sv-ng-calendar [model]="model.calendarViewModel"></sv-ng-calendar>
+  <div class="sv-datetime__time">
+    <sv-ng-time-sections *ngIf="model.timeView === 'columns'" [model]="model.timeSectionsModel"></sv-ng-time-sections>
+    <sv-ng-list *ngIf="model.timeView !== 'columns'" [model]="model.timeListModel"></sv-ng-list>
+  </div>
+</div>

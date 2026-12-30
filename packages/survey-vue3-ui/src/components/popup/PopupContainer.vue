@@ -39,7 +39,8 @@
       ></SvComponent>
       <div class="sv-popup__body-content">
         <div class="sv-popup__body-header" v-if="!!model.title">
-          {{ model.title }}
+          <div class="sv-popup__body-header-title">{{ model.title }}</div>
+          <div v-if="!!model.description" class="sv-popup__body-header-description">{{ model.description }}</div>
         </div>
         <div class="sv-popup__scrolling-content">
           <div class="sv-popup__content">
@@ -68,6 +69,8 @@ const clickInside = (event: any) => {
 };
 
 useBase(() => props.model);
+// The title and the description are read from the popup model, so its changes have to rerender the header
+useBase(() => props.model.model);
 
 onUpdated(() => {
   const model = props.model;

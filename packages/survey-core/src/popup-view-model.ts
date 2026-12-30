@@ -117,7 +117,7 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
     // .append(`sv-popup--${this.model.displayMode}`, this.isOverlay);
   }
   protected getShowFooter(): boolean {
-    return this.isOverlay;
+    return this.isOverlay || !!this.model.showFooter;
   }
   protected getShowHeader(): boolean {
     return this.getShowCloseButton();
@@ -172,6 +172,9 @@ export class PopupBaseViewModel extends Base implements IAnimationConsumer {
   }
   public get title(): string {
     return this.model.title;
+  }
+  public get description(): string {
+    return this.model.description;
   }
   public get contentComponentName(): string {
     return this.model.contentComponentName;

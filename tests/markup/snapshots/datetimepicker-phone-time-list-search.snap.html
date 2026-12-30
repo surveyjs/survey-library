@@ -1,0 +1,50 @@
+<button aria-label="Close" class="sd-action sd-action--icon sd-action--small sv-popup__close-button" tabindex="-1" title="Close">
+	<svg class="sv-popup__close-button-icon sv-svg-icon" role="presentation">
+		<use xlink:href="#icon-close-24x24" class="">
+		</use>
+	</svg>
+</button>
+<div class="sv-popup__body-content">
+	<div class="sv-popup__body-header">
+		<div class="sv-popup__body-header-title">Time</div>
+	</div>
+	<div class="sv-popup__scrolling-content">
+		<div class="sv-popup__content">
+			<div class="sd-selectlist__container sv-datetime__time-list">
+				<div class="sd-selectlist__filter">
+					<div class="sd-selectlist-filter__box">
+						<div class="sd-selectlist__filter-icon">
+							<svg class="sv-svg-icon" role="presentation">
+								<use xlink:href="#icon-search-24x24" class="">
+								</use>
+							</svg>
+						</div>
+						<input aria-label="Type to search..." class="sd-selectlist__input" placeholder="Type to search..." type="text" value="">
+					</div>
+				</div>
+				<div class="sd-selectlist__empty-container" style="display:none;">
+					<div aria-label="No data to display" class="sd-selectlist__empty-text">No data to display</div>
+				</div>
+				<ul class="sd-selectlist" role="listbox">
+					<li aria-selected="false" class="sd-selectlist__item" role="option" tabindex="-1">
+						<div class="sd-selectlist__item-body" style="--sjs-list-item-level:1;">
+							<span class="sv-string-viewer">09:00</span>
+						</div>
+					</li>
+					<li aria-selected="false" class="sd-selectlist__item" role="option" tabindex="-1">
+						<div class="sd-selectlist__item-body" style="--sjs-list-item-level:1;">
+							<span class="sv-string-viewer">09:30</span>
+						</div>
+					</li>
+					<li aria-selected="false" class="sd-selectlist__item" role="option" tabindex="-1">
+						<div class="sd-selectlist__item-body" style="--sjs-list-item-level:1;">
+							<span class="sv-string-viewer">10:00</span>
+						</div>
+					</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+	<div class="sv-popup__body-footer">
+	</div>
+</div>

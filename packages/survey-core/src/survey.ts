@@ -9755,6 +9755,12 @@ export class SurveyModel extends SurveyElementCore
   }
   public processPopupVisiblityChanged(question: Question, popup: PopupModel<any>, visible: boolean): void {
     if (visible) {
+      const previous = this.visiblePopup;
+      if (!!previous && previous !== popup) {
+        this.visiblePopup = undefined;
+        previous.hide();
+      }
+      this.visiblePopup = popup;
       this.onScrollCallback = () => {
         // The survey container scrolls on its own (the page around it may not). The list moves with the
         // input and closes when the input goes too far, unless the survey keeps the list open.
@@ -9764,7 +9770,8 @@ export class SurveyModel extends SurveyElementCore
         }
         popup.followTargetOrHide();
       };
-    } else {
+    } else if (this.visiblePopup === popup) {
+      this.visiblePopup = undefined;
       this.onScrollCallback = undefined;
     }
 
@@ -9886,6 +9893,7 @@ export class SurveyModel extends SurveyElementCore
   disposeCallback: () => void;
 
   private onScrollCallback: () => void;
+  private visiblePopup: PopupModel<any>;
   // private _lastScrollTop = 0;
   public _isElementShouldBeSticky(selector: string): boolean {
     if (!selector) return false;

@@ -3650,9 +3650,9 @@ describe("toJSON empty check and the observers of a property read", () => {
       "showPrevButton showPreviewBeforeComplete showPreviewInNavigation showProgressBar showQuestionNumbers showTOC showTimer showTitle sjsVersion storeOthersAsComment " +
       "surveyId surveyPostId surveyShowDataSaving textUpdateMode timeLimit timeLimitPerPage timerInfoMode timerLocation tocItemComponent " +
       "tocLocation triggers validateVisitedEmptyFields width widthMode",
-    page1: "allowAdaptiveActions elements enableIf gridLayoutColumns indent innerIndent isRequired maxWidth minWidth name questionErrorLocation " +
+    page1: "allowAdaptiveActions dataScopeEnabled elements enableIf gridLayoutColumns indent innerIndent isRequired maxWidth minWidth name questionErrorLocation " +
       "questionOrder questionStartIndex questionTitleLocation questionTitleWidth readOnly readOnlyMode requiredIf showNavigationButtons showNumber " +
-      "showQuestionNumbers startWithNewLine state timeLimit visible visibleIf width",
+      "showQuestionNumbers startWithNewLine state timeLimit valueName visible visibleIf width",
     q1: textQuestionReadKeys,
     masksettings: "saveMaskedValue"
   };

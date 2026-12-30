@@ -1,5 +1,6 @@
 import type { Base } from "../base";
 import type { IQuestion } from "../base-interfaces";
+import type { AnswerGroup } from "../data/answer-group";
 
 export interface ISurveyVariables {
   getVariable(name: string): any;
@@ -10,6 +11,10 @@ export interface ISurveyDataGetEditingObj {
 }
 export interface ISurveyData {
   getValue(name: string): any;
+  // The stored value, not a copy. The survey and a group (AnswerGroup) have it: only they hold groups.
+  readValue?(name: string): any;
+  // The groups that keep their answers here under the key
+  getGroups?(key: string): Array<AnswerGroup>;
   // question: the question that writes. Several questions may have the value name.
   setValue(name: string, newValue: any, locNotification: boolean | "text", allowNotifyValueChanged?: boolean, question?: IQuestion): any;
   getComment(name: string): string;

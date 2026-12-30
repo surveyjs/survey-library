@@ -32,6 +32,7 @@ import { Action } from "./actions/action";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { ArrayValueChoices, IArrayValueChoice } from "./utils/array-value-choices";
 import { Scope, ValueScope } from "./utils/scope";
+import { getAnswerGroup } from "./data/answer-group";
 import { IKeyboardHintData, KeyboardHintModel } from "./keyboard-hints";
 import { IsTouch } from "./utils/devices";
 
@@ -3726,8 +3727,8 @@ export class Question extends SurveyElement<Question>
           }
         });
       } else {
-        // What the survey or a composite gives is an answer; a record leaves the default value expression running
-        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question));
+        // What the survey, a group or a composite gives is an answer; a record leaves the default value expression running
+        this.updateValueFromSurveyCore(newValue, <any>this.data !== <any>this.getSurvey() && !(<any>this.data instanceof Question) && !getAnswerGroup(this.data));
         if (clearData && isEmpty) {
           this.isValueChangedDirectly = false;
         }
@@ -3893,7 +3894,7 @@ export class Question extends SurveyElement<Question>
   // getQuestionByValueName only sees top-level questions. A nested question with the same
   // name must not advance on behalf of that other question.
   protected get isAutoAdvanceOwner(): boolean {
-    return (this.survey as SurveyModel)?.getQuestionByValueName(this.getValueName()) === this;
+    return (getAnswerGroup(this.data) || this.survey as SurveyModel)?.getQuestionsByValueName(this.getValueName())?.[0] === this;
   }
   // A question nested in a choice item is found by value name, but it is not in the page's question
   // list, so the survey advances for it only when it is the single input on screen.
@@ -3903,7 +3904,7 @@ export class Question extends SurveyElement<Question>
   }
   protected requestAutoAdvance(): boolean {
     if (!this.isAutoAdvanceOwner) return false;
-    return this.autoAdvanceRequestScope.run(() => (this.survey as SurveyModel).tryGoNextPageAutomatic(this.getValueName()));
+    return this.autoAdvanceRequestScope.run(() => (this.survey as SurveyModel).tryGoNextPageAutomatic(this.getValueName(), this));
   }
   protected commitAutoAdvance(event?: any): void {
     if (event?.preventDefault) event.preventDefault();
@@ -4318,7 +4319,7 @@ export class Question extends SurveyElement<Question>
   @property() randomize: boolean;
   @property() randomizeCategory: string;
 }
-function makeNameValid(str: string): string {
+export function makeNameValid(str: string): string {
   if (!str) return str;
   str = str.trim().replace(/[\{\}]+/g, "");
   while(!!str && str[0] === settings.expressionDisableConversionChar) {

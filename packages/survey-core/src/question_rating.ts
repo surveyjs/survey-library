@@ -24,6 +24,7 @@ import { DomDocumentHelper } from "./global_variables_utils";
 import { RendererFactory } from "./rendererFactory";
 import { HashTable } from "./helpers";
 import { Base } from "./base";
+import { getAnswerGroup } from "./data/answer-group";
 
 const RGBA_BLACK = "rgba(0, 0, 0, 1)";
 
@@ -652,7 +653,7 @@ export class QuestionRatingModel extends dropdownQuestionMixin(Question) impleme
     this.value = val;
     if (prevValue === this.value && !this.isEmpty()) {
       const survey = this.survey as SurveyModel;
-      survey?.tryGoNextPageAutomatic(this.getValueName());
+      survey?.tryGoNextPageAutomatic(this.getValueName(), !!getAnswerGroup(this.data) ? this : undefined);
     }
     this.isEnterKey = false;
   }

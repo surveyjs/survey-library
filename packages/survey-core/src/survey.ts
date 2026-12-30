@@ -124,6 +124,7 @@ import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { pushDataToQuestions, setDataQuestion } from "./data/data-questions";
 import { DataScope } from "./data/data-scope";
+import { AnswerGroup, getAnswerGroup, IAnswerPart } from "./data/answer-group";
 import { createHash, HashDataStore, ObjectDataStore } from "./data/data-store";
 import { ElementIndex } from "./element-index";
 import type { DataSourceErrorOperation } from "./data-source/data-source-interfaces";
@@ -3694,7 +3695,7 @@ export class SurveyModel extends SurveyElementCore
     const locStrKeys = createHash();
     changedKeys.forEach((key: string): void => { locStrKeys[key] = this.dataScope.get(key); });
     this.getAllQuestions().forEach(q => {
-      const valName = q.getValueName();
+      const valName = this.getRootKey(q);
       if (changedKeys.has(valName) || changedKeys.has(Helpers.getCommentKey(valName))) q.updateFromSurvey(this.getDataOf(q));
     });
     this.notifyElementsOnAnyValueOrVariableChanged("", undefined, this.getLocStrChanges(locStrKeys));
@@ -4018,7 +4019,8 @@ export class SurveyModel extends SurveyElementCore
     if (!this.isDesignMode) {
       this.dataScope.getKeys().forEach((key: string): void => { values[key] = this.dataScope.get(key); });
       this.getAllQuestions().forEach(q => {
-        if (q.hasFilteredValue) {
+        // A group's object holds the values of its questions
+        if (q.hasFilteredValue && !getAnswerGroup(q.data)) {
           values[q.getValueName()] = q.getFilteredValue(true);
         }
       });
@@ -5108,7 +5110,7 @@ export class SurveyModel extends SurveyElementCore
   private getUnknownRootKeys(data: any): Array<string> {
     return getUnknownDataKeys(data, (name: string): boolean => {
       const calcValue = this.getCalculatedValueByName(name);
-      return !!this.getQuestionByValueName(name) || !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
+      return !!this.getQuestionByValueName(name) || this.getGroups(name).length > 0 || !!calcValue && (calcValue.includeIntoResult || calcValue.calculateOnComplete);
     });
   }
   // The expressionResultMismatch diagnostic. Despite the name it is not limited to expressions:
@@ -6058,9 +6060,9 @@ export class SurveyModel extends SurveyElementCore
       for (var i = 0; i < questions.length; i++) {
         var question = questions[i];
         if (!question.visible) continue;
-        var value = this.getDataOf(question).getValue(question.getValueName());
+        var value = this.getRootValue(question);
         if (!this.isValueEmpty(value))
-          options.data[question.getValueName()] = value;
+          options.data[this.getRootKey(question)] = value;
       }
     }
     return options;
@@ -7362,7 +7364,7 @@ export class SurveyModel extends SurveyElementCore
     if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
-  protected updateQuestionValue(valueName: string, newValue: any, question?: Question) {
+  protected updateQuestionValue(valueName: string, newValue: any, question?: Question, oldValue?: any) {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7377,6 +7379,19 @@ export class SurveyModel extends SurveyElementCore
         }
       }
     }
+    // Not every question that differs from the data: it may be on its way to write its value (a matrix writes its totals first)
+    const parts = this.getGroupedParts(valueName, newValue, oldValue);
+    const grouped = parts.map(part => part.question).filter(q => q !== question);
+    // The question that wrote takes a value or a comment that an onValueChanging handler changed. A write of a comment
+    // leaves its value alone: the value may wait to be valid (checkErrorsMode "onValueChanging").
+    if (!!getAnswerGroup(question?.data)) {
+      const name = question.getValueName();
+      const part = parts.filter(part => part.question === question)[0];
+      if ((!part || part.isValueChanged) && !this.isTwoValueEquals(question.value, question.data.readValue(name))) {
+        grouped.push(question);
+      } else if (part?.isCommentChanged) question.updateCommentFromSurvey(question.data.getComment(name));
+    }
+    AnswerGroup.pushData(grouped);
   }
   private validateQuestionOnValueChanged(question: Question) {
     if (!!this.navigationPress) return;
@@ -7410,18 +7425,24 @@ export class SurveyModel extends SurveyElementCore
   // checkErrorsMode is "onValueChanging": the other holders of the value take it first, each with its own write. That
   // write belongs to the question that changed, writer. holder is reset once its write comes.
   private validatedWriteScope = new ValueScope<{ holder: IQuestion, writer: string | IQuestion }>();
-  private validateOnValueChanging(valueName: string, newValue: any, writer: string | IQuestion): boolean {
+  private validateOnValueChanging(valueName: string, newValue: any, oldValue: any, writer: string | IQuestion): boolean {
     if (this.isLoadingFromJson) return false;
-    const questions = this.getQuestionsByValueName(valueName);
-    if (!questions) return false;
+    if (!this.getQuestionsByValueName(valueName) && this.getGroups(valueName).length === 0) return false;
     let res = true;
-    for (let i: number = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (!this.isTwoValueEquals(q.valueForSurvey, newValue)) {
-        this.validatedWriteScope.run({ holder: q, writer: writer }, () => { q.value = newValue; });
+    const parts = this.getAnswerParts(valueName, newValue, oldValue);
+    // Also when a wrong answer gives way to the stored one, and nothing changes in the object
+    const changed = this.getWriter(writer);
+    getAnswerGroup(changed?.data)?.getQuestionsByValueName(changed.getValueName()).forEach(question => {
+      if (!parts.some(part => part.question === question)) parts.push({ question, value: question.data.readValue(question.getValueName()) });
+    });
+    parts.forEach(({ question, value, isValueChanged }) => {
+      // A comment is stored without this check
+      if (isValueChanged === false) return;
+      if (!this.isTwoValueEquals(question.valueForSurvey, value)) {
+        this.validatedWriteScope.run({ holder: question, writer: writer }, () => { question.value = value; });
       }
-      res = this.validateQuestionOnValueChangedCore(q) && res && q.errors.length == 0;
-    }
+      res = this.validateQuestionOnValueChangedCore(question) && res && question.errors.length == 0;
+    });
     return res;
   }
   private fireOnValueChanged(name: string, value: any, question: Question): void {
@@ -7434,23 +7455,22 @@ export class SurveyModel extends SurveyElementCore
   }
   // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
   // and elements
-  private notifyValueChanged(valueName: string, newValue: any, writer: string | IQuestion): void {
+  private notifyValueChanged(valueName: string, newValue: any, oldValue: any, writer: string | IQuestion): void {
     if (this.isLoadingFromJson) return;
-    var questions = this.getQuestionsByValueName(valueName);
-    if (!!questions) {
-      for (var i: number = 0; i < questions.length; i++) {
-        var question = questions[i];
-        this.validateQuestionOnValueChanged(question);
-        question.onSurveyValueChanged(newValue);
-      }
-    }
+    const parts = this.getAnswerParts(valueName, newValue, oldValue);
+    parts.forEach(({ question, value }) => {
+      this.validateQuestionOnValueChanged(question);
+      question.onSurveyValueChanged(value);
+    });
     this.updateProgressText(true);
     const changedQuestion = !!writer ? this.getWriter(writer) : this.getQuestionByName(valueName);
-    this.fireOnValueChanged(valueName, newValue, changedQuestion);
+    // Another question of the group may have written the object since
+    this.fireOnValueChanged(valueName, !!getAnswerGroup(changedQuestion?.data) ? this.getValue(valueName) : newValue, changedQuestion);
     if (this.isDisposed) return;
     // A handler of onValueChanged may have written the name again, and its own notification has applied the
     // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
     this.checkElementsBindings(valueName, !this.editingObj ? this.dataScope.get(valueName) : newValue);
+    parts.forEach(({ question }) => getAnswerGroup(question.data)?.checkBindings(question.getValueName()));
     this.notifyElementsOnAnyValueOrVariableChanged(valueName, changedQuestion?.name || valueName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
@@ -7540,7 +7560,26 @@ export class SurveyModel extends SurveyElementCore
     return res;
   }
   // What holds the question's answer. A removed page's questions have no data, but the single page can still list them.
-  private getDataOf(q: Question): ISurveyData { return q.data || this; }
+  private getDataOf(q: Question): ISurveyData {
+    let panel = <PanelModelBase>q.parent;
+    while(!q.data && !!panel && !panel.answerGroup) panel = <PanelModelBase>panel.parent;
+    return q.data || panel?.answerGroup || this;
+  }
+  getGroups(key: string): Array<AnswerGroup> { return this.elementIndex.getGroups(key); }
+  // The key of the survey's data that holds the question's answer
+  private getRootKey(q: Question): string { return getAnswerGroup(this.getDataOf(q))?.path[0] ?? q.getValueName(); }
+  private getRootValue(q: Question): any {
+    const data = this.getDataOf(q);
+    return (!!getAnswerGroup(data) ? this : data).getValue(this.getRootKey(q));
+  }
+  // The questions a value of the key belongs to: the ones on the value name and the changed ones of the groups on the key
+  private getAnswerParts(key: string, value: any, oldValue: any): Array<IAnswerPart> {
+    const res: Array<IAnswerPart> = (this.getQuestionsByValueName(key) || []).map(question => ({ question, value }));
+    return res.concat(this.getGroupedParts(key, value, oldValue));
+  }
+  private getGroupedParts(key: string, value: any, oldValue: any): Array<IAnswerPart> {
+    return [].concat(...this.getGroups(key).map(group => group.getChangedParts(value, oldValue)));
+  }
   private notifyAllQuestionsOnValueChanged() {
     this.getAllQuestions().forEach(q => q.onSurveyValueChanged(this.getDataOf(q).getValue(q.getValueName())));
   }
@@ -7565,9 +7604,9 @@ export class SurveyModel extends SurveyElementCore
     var values: { [index: string]: any } = {};
     for (var i = 0; i < questions.length; i++) {
       var question = questions[i];
-      var name = question.getValueName();
+      var name = this.getRootKey(question);
       if (Object.prototype.hasOwnProperty.call(values, name)) continue;
-      values[name] = this.getDataOf(question).getValue(name);
+      values[name] = this.getRootValue(question);
     }
     this.addCalculatedValuesIntoFilteredValues(values);
     return values;
@@ -8425,6 +8464,7 @@ export class SurveyModel extends SurveyElementCore
     return res;
   }
   //ISurvey data
+  readValue(name: string): any { return this.dataScope.get(name); }
   protected getUnbindValue(value: any): any {
     if (!!this.editingObj) return value;
     return Helpers.getUnbindValue(value);
@@ -8468,11 +8508,15 @@ export class SurveyModel extends SurveyElementCore
       question = validated.writer || question;
       validated.holder = null;
     }
+    const group = getAnswerGroup((<Question>holder)?.data);
+    const stored = !!name ? this.dataScope.get(name) : undefined;
+    // A handler below may write another question of the group
+    const merge = (value: any): any => !!group && this.dataScope.get(name) !== stored ? group.applyChanges(value, stored, this.dataScope.get(name)) : value;
     var newValue = newQuestionValue;
     if (allowNotifyValueChanged) {
-      newValue = this.questionOnValueChanging(name, newQuestionValue, this.getWriter(question) || this.getQuestionByValueName(name));
+      newValue = merge(this.questionOnValueChanging(name, newQuestionValue, this.getWriter(question) || this.getQuestionByValueName(name)));
     }
-    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue, question)) return;
+    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue, stored, question)) return;
     if (
       !this.editingObj &&
       !this.dataScope.isValueChanged(name, newValue) &&
@@ -8482,8 +8526,13 @@ export class SurveyModel extends SurveyElementCore
       return;
     // The questions of the value may change it before it is stored: a records question runs its records' Changing.
     this.getQuestionsByValueName(name)?.forEach((question: Question): void => { newValue = question.onSurveyValueChanging(newValue); });
-    var oldValue = this.getValue(name);
     newValue = this.getUnbindValue(newValue);
+    this.getGroupedParts(name, newValue, stored).forEach(({ question, value, data }) => {
+      const changed = question.onSurveyValueChanging(value);
+      if (changed !== value) data[question.getValueName()] = changed;
+    });
+    newValue = merge(newValue);
+    var oldValue = this.getValue(name);
     if (!this.editingObj) {
       this.dataScope.merge(name, newValue);
     } else if (this.isEditingObjValueRemoved(name, newValue)) {
@@ -8507,7 +8556,7 @@ export class SurveyModel extends SurveyElementCore
   private getWriter(question: string | IQuestion): Question {
     if (!question) return undefined;
     if (typeof question === "string") return this.getQuestionByName(question);
-    return this.elementIndex.has(question) ? <Question>question : this.getQuestionByName(question.name);
+    return this.elementIndex.has(question) || !!getAnswerGroup((<Question>question).data) ? <Question>question : this.getQuestionByName(question.name);
   }
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,
@@ -8535,7 +8584,7 @@ export class SurveyModel extends SurveyElementCore
     writer?: string | IQuestion,
     holder?: string | IQuestion
   ) {
-    this.updateQuestionValue(name, newValue, this.getWriter(holder));
+    this.updateQuestionValue(name, newValue, this.getWriter(holder), oldValue);
     // A value written while the bindings are applied is announced too: a binding sets the property as code does
     // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
     if (locNotification === true || this.isDisposed) return;
@@ -8555,7 +8604,8 @@ export class SurveyModel extends SurveyElementCore
   }
   private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
     allowNotifyValueChanged: boolean, writer: string | IQuestion, runConditions: boolean): void {
-    this.pendingValueNotifications[name] = true;
+    const pendingKey = this.getPendingKey(name, this.getWriter(writer));
+    this.pendingValueNotifications[pendingKey] = true;
     if (runConditions) {
       this.checkTriggersAndRunConditions(name, newValue, oldValue);
     } else {
@@ -8563,15 +8613,20 @@ export class SurveyModel extends SurveyElementCore
       triggerKeys[name] = { newValue: newValue, oldValue: oldValue };
       this.checkTriggers(triggerKeys, false, false, false, name);
     }
-    if (this.pendingValueNotifications[name]) {
+    if (this.pendingValueNotifications[pendingKey]) {
       if (allowNotifyValueChanged) {
-        this.notifyValueChanged(name, newValue, writer);
+        this.notifyValueChanged(name, newValue, oldValue, writer);
       }
       if (locNotification !== "text") {
         this.tryGoNextPageAutomatic(name, this.getWriter(writer));
       }
-      delete this.pendingValueNotifications[name];
+      delete this.pendingValueNotifications[pendingKey];
     }
+  }
+  // The questions of a group write the same key, yet each has its own notification
+  private getPendingKey(name: string, writer: Question): string {
+    const group = getAnswerGroup(writer?.data);
+    return !!group ? JSON.stringify(group.path.concat(writer.getValueName())) : name;
   }
   protected doOnPageAdded(page: PageModel): void {
     page.setSurveyImpl(this);
@@ -8640,7 +8695,8 @@ export class SurveyModel extends SurveyElementCore
     const questions: Array<Question> = element.isPanel ? element.visibleQuestions : [element];
     // The value's first holder may be off screen: a shared valueName, or a nested inputPerPage step.
     const isOnScreen = (q: Question) => questions.indexOf(q) > -1 || q === element.singleInputQuestion;
-    if (!this.getQuestionsByValueName(question.getValueName())?.some(isOnScreen)) return false;
+    const holder = getAnswerGroup(question.data) || this;
+    if (!holder.getQuestionsByValueName(question.getValueName())?.some(isOnScreen)) return false;
     // A question as the element has no empty check: multipletext and inputPerPage decide through supportAutoAdvance.
     if (element.isPanel) {
       for (let i = 0; i < questions.length; i++) {

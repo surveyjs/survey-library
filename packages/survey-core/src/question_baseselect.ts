@@ -29,6 +29,7 @@ import { EventBase } from "./event";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { ChoiceShortcuts, IChoiceShortcutsOwner } from "./utils/choice-shortcuts";
 import { Scope } from "./utils/scope";
+import { getAnswerGroup } from "./data/answer-group";
 import { getIdSelector } from "./utils/dom-utils";
 
 const OTHER_ITEM_VALUE = "other";
@@ -277,8 +278,10 @@ export class ChoiceItem extends ItemValue {
     const owner: any = this.choiceOwner;
     return !!owner && owner.isQuestion ? owner : null;
   }
+  public updatePanelSurvey(): void { this.setPanelSurvey(this.panelValue); }
   private setPanelSurvey(pnl: PanelModel) {
-    if (!!pnl && !pnl.survey) {
+    const impl = !!pnl ? this.ownerQuestion?.containerSurveyImpl : undefined;
+    if (!!pnl && (!pnl.survey || getAnswerGroup(pnl.data) !== getAnswerGroup(impl?.getSurveyData()))) {
       pnl.selectedElementInDesign = <any>this.choiceOwner;
       const survey: any = this.choiceOwner?.getSurvey();
       if (!!survey) {
@@ -286,7 +289,7 @@ export class ChoiceItem extends ItemValue {
         pnl.parent = <PanelModelBase>this.choiceOwner.parent;
         // The record that holds the select question holds the answers of its choice panels too. The template question
         // of a matrix column has a survey and no container: its choice panels store nothing.
-        pnl.setSurveyImpl(this.ownerQuestion?.containerSurveyImpl ||
+        pnl.setSurveyImpl(impl ||
           { getSurvey: () => survey, getSurveyData: () => null, getTextProcessor: () => null });
       }
     }
@@ -2233,6 +2236,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
   }
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
     this.runningChoicesScope.run(() => super.setSurveyImpl(value, isLight));
+    // The questions of the choices are held by the same group
+    if (this.supportElementsInChoice())this.choices.forEach(item => { if (!!item.createdPanel?.survey) item.updatePanelSurvey(); });
     this.runChoicesByUrl();
     if (this.isAddDefaultItems) {
       this.updateVisibleChoices();
@@ -2339,8 +2344,8 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
       }
     }
     // A record and a composite push their data into these questions themselves
-    if ((<any>this.data)?.isSurvey) {
-      pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(this.data, clearData));
+    if ((<any>this.data)?.isSurvey || !!getAnswerGroup(this.data)) {
+      pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(q.data || this.data, clearData));
     }
   }
   protected getCommentFromValue(newValue: any): string {

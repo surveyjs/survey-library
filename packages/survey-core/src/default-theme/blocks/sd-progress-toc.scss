@@ -44,9 +44,17 @@
   border-left: var(--sjs2-border-width-x100) solid $border;
 }
 
+// The button is out of the flow, so the space for it is reserved above the header, the progress bar and the page:
+// any of them can be the first one. The container is positioned to scroll the button together with the content.
+.sd-container-modern:has(.sv_progress-toc--mobile) {
+  position: relative;
+  // the button (icon + its padding) and the same offset above and below it
+  padding-top: calc(var(--sjs2-size-x300) + 4 * var(--sjs2-spacing-x100));
+}
+
 .sv_progress-toc--mobile {
   position: absolute;
-  top: var(--sjs2-spacing-x300);
+  top: var(--sjs2-spacing-x100);
   right: var(--sjs2-spacing-x400);
   width: auto;
   min-width: auto;

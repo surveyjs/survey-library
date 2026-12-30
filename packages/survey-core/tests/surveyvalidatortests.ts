@@ -82,6 +82,22 @@ test("Text validator", () => {
   expect(validator.validate("abc."), "Just text").toBeNull();
 });
 
+test("Text validator with allowDigits: false finds a digit anywhere in the text", () => {
+  const survey = new SurveyModel({
+    elements: [{ type: "text", name: "q1", validators: [{ type: "text", allowDigits: false }] }]
+  });
+  const question = survey.getQuestionByName("q1");
+  ["J0hn", "5 John", "John5 ", "John5."].forEach(value => {
+    question.value = value;
+    expect(question.validate(), "\"" + value + "\" has a digit").toBe(false);
+    expect(question.errors[0].text).toBe("Numbers are not allowed.");
+  });
+  ["John", "John.", "John O'Neil-Smith"].forEach(value => {
+    question.value = value;
+    expect(question.validate(), "\"" + value + "\" has no digits").toBe(true);
+  });
+});
+
 test("Text validator calls onPropertyValueChangedCallback", () => {
   var validator = new TextValidator();
   var changes = {};

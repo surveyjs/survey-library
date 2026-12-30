@@ -2388,7 +2388,7 @@ export class Question extends SurveyElement<Question>
   }
   protected initDataFromSurvey(): void {
     if (!!this.data) {
-      const val = this.data.getValue(this.getValueName());
+      const val = this.getStoredValue();
       if (!Helpers.isValueEmpty(val) || !this.isLoadingFromJson) {
         this.updateValueFromSurvey(val);
       }
@@ -2547,7 +2547,7 @@ export class Question extends SurveyElement<Question>
   // An empty value kept by keepEmptyValues equals undefined, so the value setter skips it: it is removed here.
   private removeKeptEmptyValue(): void {
     if (!this.data || !this.isKeepingEmptyValues() || !this.canSetValueToSurvey()) return;
-    const val = this.data.getValue(this.getValueName());
+    const val = this.getStoredValue();
     if (val === undefined || !this.isValueEmpty(val)) return;
     this.data.setValue(this.getValueName(), undefined, false, this.allowNotifyValueChanged, this.name);
   }
@@ -3560,7 +3560,7 @@ export class Question extends SurveyElement<Question>
   // A value that fails isDataValueCorrect() is not taken by the question, but it stays in the survey data.
   private getIncorrectValueInData(): any {
     if (!this.data) return undefined;
-    const val = this.valueFromDataCore(this.data.getValue(this.getValueName()));
+    const val = this.valueFromDataCore(this.getStoredValue());
     if (this.isValueEmpty(val, !this.allowSpaceAsAnswer) || this.isDataValueCorrect(val)) return undefined;
     return val;
   }
@@ -3770,6 +3770,8 @@ export class Question extends SurveyElement<Question>
     const valName = this.getValueName();
     this.updateFromData(data.getValue(valName), data.getComment(valName), clearData);
   }
+  // The answer in what holds the question's data: the survey, a record or a composite
+  protected getStoredValue(): any { return this.data?.getValue(this.getValueName()); }
   // The push of every container
   updateFromData(value: any, comment: string, clearData: boolean = false): void {
     this.updateValueFromSurvey(value, clearData);

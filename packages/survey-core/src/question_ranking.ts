@@ -246,7 +246,7 @@ export class QuestionRankingModel extends QuestionCheckboxModel {
     if (res === value) return;
     const original = value.slice();
     value.splice(0, value.length, ...res);
-    if (!this.isSameOrder(this.data.getValue(this.getValueName()), res)) {
+    if (!this.isSameOrder(this.getStoredValue(), res)) {
       value.splice(0, value.length, ...original);
     }
   }

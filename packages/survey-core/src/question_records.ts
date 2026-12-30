@@ -3590,7 +3590,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
      submitted data. The answer stays when another question that has no data source stores the same
      value name: it is that question's answer, and a detach shows it here again. */
   private clearValueInSurveyData(): void {
-    if (!this.data || this.isValueEmpty(this.data.getValue(this.getValueName()))) return;
+    if (!this.data || this.isValueEmpty(this.getStoredValue())) return;
     if (this.isValueStoredByAnotherQuestion()) return;
     this.data.setValue(this.getValueName(), undefined, false, true, this.name);
   }
@@ -3607,7 +3607,7 @@ export abstract class QuestionRecordsModel extends Question implements IDataSour
   private restoreValueFromSurveyData(): void {
     const names = this.getRecordCountNames();
     const authoredCount = !!names ? Math.max(this.getPropertyValue(names.count), this.getPropertyValue(names.minCount) || 0) : undefined;
-    const value = !!this.data ? this.data.getValue(this.getValueName()) : undefined;
+    const value = this.getStoredValue();
     this.updateValueFromSurvey(value);
     if (!!names && this.isValueEmpty(value)) {
       this.setRecordCountCore(authoredCount);

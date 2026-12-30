@@ -10,9 +10,10 @@ export interface ISurveyDataGetEditingObj {
 }
 export interface ISurveyData {
   getValue(name: string): any;
-  setValue(name: string, newValue: any, locNotification: boolean | "text", allowNotifyValueChanged?: boolean, questionName?: string): any;
+  // question: the question that writes. Several questions may have the value name.
+  setValue(name: string, newValue: any, locNotification: boolean | "text", allowNotifyValueChanged?: boolean, question?: IQuestion): any;
   getComment(name: string): string;
-  setComment(name: string, newValue: string, locNotification: boolean | "text"): any;
+  setComment(name: string, newValue: string, locNotification: boolean | "text", question?: IQuestion): any;
   getFilteredProperties(): any;
   findQuestionByName(name: string): IQuestion;
   // The questions that store their values here under the value name. Without it no question shares a value here.

@@ -119,7 +119,7 @@ import { ISurveyOptions, ISurveyRuntimeSettings, SurveyRuntimeSettingsValues, is
 import { IPropertyDefaults, PropertyDefaultsLayer } from "./survey-property-defaults";
 import { propertyDefaultsState } from "./survey-property-defaults-state";
 import DefaultLightTheme from "./themes/default-light";
-import { Scope } from "./utils/scope";
+import { Scope, ValueScope } from "./utils/scope";
 import { isDataChangeSilent } from "./data/data-compare";
 import { getUnknownDataKeys } from "./data/data-keys";
 import { pushDataToQuestions, setDataQuestion } from "./data/data-questions";
@@ -7338,7 +7338,7 @@ export class SurveyModel extends SurveyElementCore
     if (this.isSettingValueOnExpression) return "expression";
     return this.isSettingValueFromTrigger ? "trigger" : undefined;
   }
-  protected questionOnValueChanging(valueName: string, newValue: any, questionValueName?: string): any {
+  protected questionOnValueChanging(valueName: string, newValue: any, question: Question): any {
     if (!!this.editingObj) {
       const prop = Serializer.findProperty(this.editingObj.getType(), valueName);
       if (!!prop) newValue = prop.settingValue(this.editingObj, newValue);
@@ -7346,7 +7346,7 @@ export class SurveyModel extends SurveyElementCore
     if (this.onValueChanging.isEmpty) return newValue;
     var options = {
       name: valueName,
-      question: <Question>this.getQuestionByValueName(questionValueName || valueName),
+      question: question,
       value: this.getUnbindValue(newValue),
       oldValue: this.getValue(valueName),
       reason: this.getValueChangeReason()
@@ -7358,7 +7358,7 @@ export class SurveyModel extends SurveyElementCore
     if (loc === false && isDataChangeSilent(value, oldValue)) return true;
     return loc;
   }
-  protected updateQuestionValue(valueName: string, newValue: any, questionName?: string) {
+  protected updateQuestionValue(valueName: string, newValue: any, question?: Question) {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7367,7 +7367,7 @@ export class SurveyModel extends SurveyElementCore
         if (
           (qValue === newValue && Array.isArray(qValue) && !!this.editingObj) ||
           // The question that wrote the value holds it already.
-          !this.isTwoValueEquals(qValue, newValue) || questions[i].name !== questionName && questions[i].isEqualSurveyValueChange(newValue)
+          !this.isTwoValueEquals(qValue, newValue) || questions[i] !== question && questions[i].isEqualSurveyValueChange(newValue)
         ) {
           questions[i].updateValueFromSurvey(newValue, false);
         }
@@ -7403,7 +7403,10 @@ export class SurveyModel extends SurveyElementCore
     }
     return res;
   }
-  private validateOnValueChanging(valueName: string, newValue: any): boolean {
+  // checkErrorsMode is "onValueChanging": the other holders of the value take it first, each with its own write. That
+  // write belongs to the question that changed, writer. holder is reset once its write comes.
+  private validatedWriteScope = new ValueScope<{ holder: IQuestion, writer: string | IQuestion }>();
+  private validateOnValueChanging(valueName: string, newValue: any, writer: string | IQuestion): boolean {
     if (this.isLoadingFromJson) return false;
     const questions = this.getQuestionsByValueName(valueName);
     if (!questions) return false;
@@ -7411,7 +7414,7 @@ export class SurveyModel extends SurveyElementCore
     for (let i: number = 0; i < questions.length; i++) {
       const q = questions[i];
       if (!this.isTwoValueEquals(q.valueForSurvey, newValue)) {
-        q.value = newValue;
+        this.validatedWriteScope.run({ holder: q, writer: writer }, () => { q.value = newValue; });
       }
       res = this.validateQuestionOnValueChangedCore(q) && res && q.errors.length == 0;
     }
@@ -7427,7 +7430,7 @@ export class SurveyModel extends SurveyElementCore
   }
   // The value-changed step of a set: validate and notify the questions, then progress text, onValueChanged, bindings
   // and elements
-  private notifyValueChanged(valueName: string, newValue: any, questionName: string): void {
+  private notifyValueChanged(valueName: string, newValue: any, writer: string | IQuestion): void {
     if (this.isLoadingFromJson) return;
     var questions = this.getQuestionsByValueName(valueName);
     if (!!questions) {
@@ -7438,12 +7441,13 @@ export class SurveyModel extends SurveyElementCore
       }
     }
     this.updateProgressText(true);
-    this.fireOnValueChanged(valueName, newValue, !!questionName ? this.getQuestionByName(questionName) : undefined);
+    const changedQuestion = !!writer ? this.getWriter(writer) : this.getQuestionByName(valueName);
+    this.fireOnValueChanged(valueName, newValue, changedQuestion);
     if (this.isDisposed) return;
     // A handler of onValueChanged may have written the name again, and its own notification has applied the
     // bindings to it: the stale value would write the old count back (read without the copy getValue makes)
     this.checkElementsBindings(valueName, !this.editingObj ? this.dataScope.get(valueName) : newValue);
-    this.notifyElementsOnAnyValueOrVariableChanged(valueName, questionName, this.getLocStrChangesByName(valueName, newValue));
+    this.notifyElementsOnAnyValueOrVariableChanged(valueName, changedQuestion?.name || valueName, this.getLocStrChangesByName(valueName, newValue));
   }
   private getLocStrChangesByName(name: string, value: any): ChangedKeys {
     const keys = createHash();
@@ -8455,13 +8459,19 @@ export class SurveyModel extends SurveyElementCore
     newQuestionValue: any,
     locNotification: boolean | "text" = false,
     allowNotifyValueChanged: boolean = true,
-    questionName?: string
+    question?: string | IQuestion
   ): void {
+    const holder = question;
+    const validated = this.validatedWriteScope.value;
+    if (!!question && validated?.holder === question) {
+      question = validated.writer || question;
+      validated.holder = null;
+    }
     var newValue = newQuestionValue;
     if (allowNotifyValueChanged) {
-      newValue = this.questionOnValueChanging(name, newQuestionValue);
+      newValue = this.questionOnValueChanging(name, newQuestionValue, this.getWriter(question) || this.getQuestionByValueName(name));
     }
-    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue)) return;
+    if (this.isValidateOnValueChanging && !this.validateOnValueChanging(name, newValue, question)) return;
     if (
       !this.editingObj &&
       !this.dataScope.isValueChanged(name, newValue) &&
@@ -8487,8 +8497,16 @@ export class SurveyModel extends SurveyElementCore
       oldValue,
       locNotification,
       allowNotifyValueChanged,
-      questionName
+      question,
+      holder
     );
+  }
+  // The question that writes a value, asked for at each use: a handler may remove it or load the survey again.
+  // A question that joins the survey stores its default before the survey has it.
+  private getWriter(question: string | IQuestion): Question {
+    if (!question) return undefined;
+    if (typeof question === "string") return this.getQuestionByName(question);
+    return this.elementIndex.has(question) ? <Question>question : this.getQuestionByName(question.name);
   }
   private deletingEmptyValuesScope = new Scope();
   // A clear made by the survey itself, not by the respondent: Question.clearValue(), clearIfInvisible,
@@ -8513,29 +8531,29 @@ export class SurveyModel extends SurveyElementCore
     oldValue: any,
     locNotification: any = false,
     allowNotifyValueChanged: boolean = true,
-    questionName?: string
+    writer?: string | IQuestion,
+    holder?: string | IQuestion
   ) {
-    this.updateQuestionValue(name, newValue, questionName);
+    this.updateQuestionValue(name, newValue, this.getWriter(holder));
     // A value written while the bindings are applied is announced too: a binding sets the property as code does
     // (a Dynamic Panel or Matrix that follows its bound count changes its value), Issue#12585
     if (locNotification === true || this.isDisposed) return;
-    questionName = questionName || name;
     const assignment = this.dataAssignment;
     // One held notification for a name written several times, also again in the pass: the first old value and the
     // value after the pass
     const isHeld = !!assignment && (assignment.isUpdatingQuestions || !!assignment.written.get(name));
     if (!!assignment && !assignment.written.has(name)) {
       assignment.written.set(name, !isHeld ? undefined : () =>
-        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, questionName, false));
+        this.notifyOnSetValue(name, this.getValue(name), oldValue, locNotification, allowNotifyValueChanged, writer, false));
     }
     if (isHeld) {
       this.runConditionOnValueChanged(name, newValue);
     } else {
-      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, questionName, true);
+      this.notifyOnSetValue(name, newValue, oldValue, locNotification, allowNotifyValueChanged, writer, true);
     }
   }
   private notifyOnSetValue(name: string, newValue: any, oldValue: any, locNotification: any,
-    allowNotifyValueChanged: boolean, questionName: string, runConditions: boolean): void {
+    allowNotifyValueChanged: boolean, writer: string | IQuestion, runConditions: boolean): void {
     this.pendingValueNotifications[name] = true;
     if (runConditions) {
       this.checkTriggersAndRunConditions(name, newValue, oldValue);
@@ -8546,10 +8564,10 @@ export class SurveyModel extends SurveyElementCore
     }
     if (this.pendingValueNotifications[name]) {
       if (allowNotifyValueChanged) {
-        this.notifyValueChanged(name, newValue, questionName);
+        this.notifyValueChanged(name, newValue, writer);
       }
       if (locNotification !== "text") {
-        this.tryGoNextPageAutomatic(name);
+        this.tryGoNextPageAutomatic(name, this.getWriter(writer));
       }
       delete this.pendingValueNotifications[name];
     }
@@ -8591,9 +8609,9 @@ export class SurveyModel extends SurveyElementCore
     return this.generateNewName(elements, baseName);
   }
   // Returns true when navigation is scheduled.
-  public tryGoNextPageAutomatic(name: string): boolean {
+  public tryGoNextPageAutomatic(name: string, writer?: Question): boolean {
     if (!!this.isEndLoadingFromJson || !this.autoAdvanceEnabled || !this.currentPage) return false;
-    const question = <Question>this.getQuestionByValueName(name);
+    const question = writer || this.getQuestionByValueName(name);
     if (!question || (!!question && (!question.visible || !question.supportAutoAdvance()))) return false;
     if (!question.validate(false) && !question.supportGoNextPageError()) return false;
     if (!!this.currentSingleElement) return this.tryGoNextSingleElementAutomatic(question);
@@ -8621,7 +8639,7 @@ export class SurveyModel extends SurveyElementCore
     const questions: Array<Question> = element.isPanel ? element.visibleQuestions : [element];
     // The value's first holder may be off screen: a shared valueName, or a nested inputPerPage step.
     const isOnScreen = (q: Question) => questions.indexOf(q) > -1 || q === element.singleInputQuestion;
-    if (!this.getQuestionsByValueName(question.getValueName()).some(isOnScreen)) return false;
+    if (!this.getQuestionsByValueName(question.getValueName())?.some(isOnScreen)) return false;
     // A question as the element has no empty check: multipletext and inputPerPage decide through supportAutoAdvance.
     if (element.isPanel) {
       for (let i = 0; i < questions.length; i++) {
@@ -8667,11 +8685,11 @@ export class SurveyModel extends SurveyElementCore
    * @param locNotification For internal use.
    * @see getComment
    */
-  public setComment(name: string, newValue: string, locNotification: boolean | "text" = false): void {
+  public setComment(name: string, newValue: string, locNotification: boolean | "text" = false, question?: IQuestion): void {
     if (!newValue) newValue = "";
     if (this.isTwoValueEquals(newValue, this.getComment(name))) return;
     const commentName = Helpers.getCommentKey(name);
-    newValue = this.questionOnValueChanging(commentName, newValue, name);
+    newValue = this.questionOnValueChanging(commentName, newValue, this.getWriter(question) || this.getQuestionByValueName(name));
     const oldValue = this.getComment(name);
     locNotification = this.getLocNotification(locNotification, newValue, oldValue);
     if (this.isValueEmpty(newValue)) {
@@ -8690,12 +8708,12 @@ export class SurveyModel extends SurveyElementCore
       // The changed data key is the comment key; the main name is passed as related
       this.checkTriggersAndRunConditions(commentName, newValue, oldValue, name);
     }
-    if (locNotification !== "text") {
-      this.tryGoNextPageAutomatic(name);
+    if (locNotification !== "text" && !this.validatedWriteScope.value) {
+      this.tryGoNextPageAutomatic(name, this.getWriter(question));
     }
-    var question = this.getQuestionByValueName(name);
-    if (question) {
-      this.fireOnValueChanged(commentName, newValue, question);
+    const writer = this.getWriter(question) || this.getQuestionByValueName(name);
+    if (writer) {
+      this.fireOnValueChanged(commentName, newValue, writer);
     }
     // The texts that use {name-Comment} are refreshed as on a value change (notifyValueChanged)
     if (locNotification !== true && !this.isLoadingFromJson && !this.isDisposed) {

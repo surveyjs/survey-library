@@ -41,7 +41,7 @@ import { makeNameValid, ValidationContext, IVerifyDataContext } from "./question
 import { Scope } from "./utils/scope";
 import { ValueNameIndex } from "./data/value-name-index";
 import { withChoiceQuestions } from "./data/data-questions";
-import { AnswerGroup, getAnswerGroup } from "./data/answer-group";
+import { AnswerGroup, canHoldAnswerGroup, getAnswerGroup } from "./data/answer-group";
 
 class LazyRowsObserver {
   private observer: IntersectionObserver;
@@ -516,10 +516,7 @@ export class PanelModelBase extends SurveyElement<Question>
         this.resetHasTextInTitle();
       }
       if (this.isDesignMode)this.onVisibleChanged();
-      const impl = this.getElementsImpl(value);
-      for (var i = 0; i < this.elements.length; i++) {
-        this.elements[i].setSurveyImpl(impl, isLight);
-      }
+      this.setElementsSurveyImpl(value, isLight);
     });
   }
   // Stores the answers of the panel or page in one object, under its valueName or name. A change doesn't move the
@@ -530,19 +527,18 @@ export class PanelModelBase extends SurveyElement<Question>
     this.setPropertyValue("dataScopeEnabled", val);
     if (!this.surveyImpl) return;
     this.onAnswerGroupChanged();
-    const impl = this.getElementsImpl(this.surveyImpl);
-    this.elements.forEach(el => el.setSurveyImpl(impl));
+    this.setElementsSurveyImpl(this.surveyImpl);
   }
   // The key of the object. Ignored while dataScopeEnabled is off.
   public get valueName(): string { return this.getPropertyValue("valueName", ""); }
   public set valueName(val: string) {
     this.setPropertyValue("valueName", val);
     this.onAnswerGroupChanged();
-    if (!!this.answerGroup) AnswerGroup.pushData(this.answerGroup.getAllQuestions());
+    this.answerGroup?.pushData();
   }
   protected onNameChanged(oldValue: string): void {
     super.onNameChanged(oldValue);
-    if (!!this.answerGroup) AnswerGroup.pushData(this.answerGroup.getAllQuestions());
+    this.answerGroup?.pushData();
   }
   private onAnswerGroupChanged(): void {
     this.markQuestionListDirty();
@@ -552,13 +548,18 @@ export class PanelModelBase extends SurveyElement<Question>
   // Exists while dataScopeEnabled is on, except in a record and in a composite: their questions stay flat
   public get answerGroup(): AnswerGroup { return this.answerGroupValue; }
   private answerGroupValue: AnswerGroup;
-  private getElementsImpl(impl: ISurveyImpl): ISurveyImpl {
-    if (!impl) return impl;
-    const data = <any>impl.getSurveyData();
-    this.answerGroupValue = this.dataScopeEnabled && (data?.isSurvey || !!getAnswerGroup(data)) ? this.answerGroupValue || new AnswerGroup(this) : undefined;
-    if (!this.answerGroupValue) return impl;
-    this.answerGroupValue.impl = impl;
-    return this.answerGroupValue;
+  private updateAnswerGroup(impl: ISurveyImpl): void {
+    const hasGroup = this.dataScopeEnabled && canHoldAnswerGroup(impl.getSurveyData());
+    this.answerGroupValue = hasGroup ? this.answerGroupValue || new AnswerGroup(this) : undefined;
+    if (hasGroup)this.answerGroupValue.impl = impl;
+  }
+  // The elements are attached to the group when there is one. A detached panel keeps its group.
+  private setElementsSurveyImpl(impl: ISurveyImpl, isLight?: boolean): void {
+    if (!!impl)this.updateAnswerGroup(impl);
+    const elementsImpl = !!impl && this.answerGroup || impl;
+    for (let i = 0; i < this.elements.length; i++) {
+      this.elements[i].setSurveyImpl(elementsImpl, isLight);
+    }
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();

@@ -29,7 +29,7 @@ import { EventBase } from "./event";
 import { QuestionSingleInputBehavior } from "./question_singleinput_behavior";
 import { ChoiceShortcuts, IChoiceShortcutsOwner } from "./utils/choice-shortcuts";
 import { Scope } from "./utils/scope";
-import { getAnswerGroup } from "./data/answer-group";
+import { canHoldAnswerGroup, getAnswerGroup } from "./data/answer-group";
 import { getIdSelector } from "./utils/dom-utils";
 
 const OTHER_ITEM_VALUE = "other";
@@ -2344,7 +2344,7 @@ export class QuestionSelectBase extends Question implements IChoiceOwner, ISelec
       }
     }
     // A record and a composite push their data into these questions themselves
-    if ((<any>this.data)?.isSurvey || !!getAnswerGroup(this.data)) {
+    if (canHoldAnswerGroup(this.data)) {
       pushDataToQuestions([].concat(...(this.getPanels() || []).map(p => (<PanelModel>p).questions)), q => q.updateFromSurvey(q.data || this.data, clearData));
     }
   }

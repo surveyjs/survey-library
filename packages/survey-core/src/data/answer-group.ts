@@ -93,8 +93,8 @@ export class AnswerGroup implements ISurveyData, ISurveyImpl {
     return this.getIndex().questions.concat(...this.groups.map(group => group.getAllQuestions()));
   }
   // The questions take what is stored
-  public static pushData(questions: Array<Question>): void {
-    pushDataToQuestions(questions, q => q.updateFromSurvey(q.data));
+  public pushData(): void {
+    pushDataToQuestions(this.getAllQuestions(), q => q.updateFromSurvey(q.data));
   }
   // A question's binding names a value of its own group
   public checkBindings(name: string): void {
@@ -127,6 +127,10 @@ export class AnswerGroup implements ISurveyData, ISurveyImpl {
 // The group a holder of answers is; undefined for the survey, a record or a composite
 export function getAnswerGroup(data: any): AnswerGroup | undefined {
   return data instanceof AnswerGroup ? data : undefined;
+}
+// The survey and a group keep the objects of groups; a record and a composite don't
+export function canHoldAnswerGroup(data: any): boolean {
+  return !!data?.isSurvey || !!getAnswerGroup(data);
 }
 function getChangedKeys(data: any, oldData: any): Set<string> {
   return new Set(Object.keys(Object.assign({}, oldData, data)).filter(key => !isDataValueEqual(getField(data, key), getField(oldData, key))));

@@ -6060,9 +6060,11 @@ export class SurveyModel extends SurveyElementCore
       for (var i = 0; i < questions.length; i++) {
         var question = questions[i];
         if (!question.visible) continue;
-        var value = this.getRootValue(question);
+        const key = this.getRootKey(question);
+        if (Object.prototype.hasOwnProperty.call(options.data, key)) continue;
+        const value = this.getRootValue(question);
         if (!this.isValueEmpty(value))
-          options.data[this.getRootKey(question)] = value;
+          options.data[key] = value;
       }
     }
     return options;
@@ -7391,7 +7393,7 @@ export class SurveyModel extends SurveyElementCore
         grouped.push(question);
       } else if (part?.isCommentChanged) question.updateCommentFromSurvey(question.data.getComment(name));
     }
-    AnswerGroup.pushData(grouped);
+    pushDataToQuestions(grouped, q => q.updateFromSurvey(q.data));
   }
   private validateQuestionOnValueChanged(question: Question) {
     if (!!this.navigationPress) return;

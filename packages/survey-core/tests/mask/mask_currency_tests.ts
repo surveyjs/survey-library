@@ -1278,7 +1278,7 @@ describe("Currency mask: the locale placed symbol", () => {
       expect(input.value, "the german rendering").toBe("1.234 " + euro);
       input.focus();
       input.setSelectionRange(0, input.value.length);
-      q["maskInputAdapter"].beforeInputHandler({
+      q.maskHintModel["adapter"].beforeInputHandler({
         data: null, inputType: "deleteContentBackward", target: input, preventDefault: () => { }
       });
       expect(input.value, "the field is emptied").toBe("");

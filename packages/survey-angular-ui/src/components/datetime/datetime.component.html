@@ -1,0 +1,7 @@
+<div class="sv-datetime">
+  <sv-ng-calendar [model]="model.calendarViewModel"></sv-ng-calendar>
+  <div class="sv-datetime__time">
+    <sv-ng-time-sections *ngIf="model.timeView === 'multiSection'" [model]="model.timeSectionsModel"></sv-ng-time-sections>
+    <sv-ng-list *ngIf="model.timeView !== 'multiSection'" [model]="model.timeListModel"></sv-ng-list>
+  </div>
+</div>

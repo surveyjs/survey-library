@@ -22,12 +22,12 @@ describe("Question text: Input mask", () => {
     q.input = testInput;
     expect(q.maskType).toBe("none");
     expect(q.maskSettings.getType()).toBe("masksettings");
-    expect(!!q["maskInputAdapter"]).toBe(false);
+    expect(!!q.maskHintModel["adapter"]).toBe(false);
 
     q.maskType = "pattern";
     expect(q.maskType).toBe("pattern");
     expect(q.maskSettings.getType()).toBe("patternmask");
-    expect(!!q["maskInputAdapter"]).toBe(true);
+    expect(!!q.maskHintModel["adapter"]).toBe(true);
 
     testInput.remove();
   });
@@ -111,23 +111,23 @@ describe("Question text: Input mask", () => {
     const q = new QuestionTextModel("q1");
     q["input"] = testInput;
     expect(q.maskTypeIsEmpty).toBeTruthy();
-    expect(!q["maskInputAdapter"]).toBeTruthy();
+    expect(!q.maskHintModel["adapter"]).toBeTruthy();
 
     q.maskType = "pattern";
     expect(!q.maskTypeIsEmpty, "maskType = pattern").toBeTruthy();
-    expect(q["maskInputAdapter"], "maskType = pattern").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "maskType = pattern").toBeTruthy();
 
     q.inputType = "date";
     expect(q.maskTypeIsEmpty, "inputType = date").toBeTruthy();
-    expect(!q["maskInputAdapter"], "inputType = date").toBeTruthy();
+    expect(!q.maskHintModel["adapter"], "inputType = date").toBeTruthy();
 
     q.inputType = "text";
     expect(!q.maskTypeIsEmpty, "inputType = text").toBeTruthy();
-    expect(q["maskInputAdapter"], "inputType = text").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "inputType = text").toBeTruthy();
 
     q.inputType = "tel";
     expect(!q.maskTypeIsEmpty, "inputType = tel").toBeTruthy();
-    expect(q["maskInputAdapter"], "inputType = tel").toBeTruthy();
+    expect(q.maskHintModel["adapter"], "inputType = tel").toBeTruthy();
 
     testInput.remove();
   });
@@ -478,7 +478,8 @@ describe("Question text: Input mask", () => {
     });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value, "empty masked value is rendered").toBe("+__-__");
+    expect(testInput.value, "an empty mask has no entered text").toBe("");
+    expect(q.maskHintModel.tail, "the whole empty mask is the hint").toBe("+__-__");
 
     testInput.focus();
     expect(document.activeElement, "the input is focused").toBe(testInput);
@@ -487,6 +488,7 @@ describe("Question text: Input mask", () => {
     expect(q.value, "q.value is set from survey.data").toBe("1234");
     expect(q.inputValue, "q.inputValue is masked").toBe("+12-34");
     expect(testInput.value, "the masked value inside the focused input is updated immediately").toBe("+12-34");
+    expect(q.maskHintModel.tail, "a complete value has no hint").toBe("");
 
     testInput.remove();
   });
@@ -507,7 +509,7 @@ describe("Question text: Input mask", () => {
     });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value, "empty masked value is rendered").toBe("+__-__");
+    expect(testInput.value, "an empty mask has no entered text").toBe("");
 
     testInput.focus();
     // Nothing is entered and the input loses focus. The UI pushes the empty masked text back into the model,
@@ -882,13 +884,15 @@ describe("Question text: Input mask", () => {
     });
     const q = survey.getQuestionByName("q1") as QuestionTextModel;
     q.afterRenderQuestionElement(testInput);
-    expect(testInput.value, "the english empty mask is rendered").toBe("dd.mm.yyyy");
+    expect(testInput.value, "the empty mask has no filled part").toBe("");
+    expect(q.maskHintModel.tail, "the english empty mask is rendered as the hint").toBe("dd.mm.yyyy");
 
     survey.locale = "de";
-    expect(testInput.value, "the german empty mask is rendered").toBe("TT.MM.JJJJ");
+    expect(testInput.value, "still no filled part").toBe("");
+    expect(q.maskHintModel.tail, "the german empty mask is rendered as the hint").toBe("TT.MM.JJJJ");
 
     survey.locale = "";
-    expect(testInput.value, "the english empty mask is rendered again").toBe("dd.mm.yyyy");
+    expect(q.maskHintModel.tail, "the english empty mask is rendered again").toBe("dd.mm.yyyy");
 
     testInput.remove();
   });
@@ -912,12 +916,14 @@ describe("Question text: Input mask", () => {
 
     q.inputValue = "15.mm.yyyy";
     survey.locale = "de";
-    expect(testInput.value, "an incomplete value keeps the entered digits").toBe("15.MM.JJJJ");
+    expect(testInput.value, "an incomplete value keeps the entered digits").toBe("15.");
+    expect(q.maskHintModel.tail, "the unfilled parts follow the locale").toBe("MM.JJJJ");
 
     q.inputValue = "15.12.2024";
     expect(q.value, "the complete value").toBe("2024-12-15");
     survey.locale = "";
     expect(testInput.value, "a complete value does not depend on the locale").toBe("15.12.2024");
+    expect(q.maskHintModel.tail, "a complete value has no hint").toBe("");
 
     testInput.remove();
   });
@@ -945,16 +951,123 @@ describe("Question text: Input mask", () => {
     survey.locale = "de";
     expect(testInput.value, "the placeholder is still shown after the locale change").toBe("");
 
-    testInput.dispatchEvent(new Event("focus"));
-    expect(testInput.value, "the german empty mask is shown on focus").toBe("TT.MM.JJJJ");
+    expect(q.maskHintModel.tail, "no hint while the placeholder is shown").toBe("");
 
-    testInput.setSelectionRange(5, 5);
+    testInput.dispatchEvent(new Event("focus"));
+    expect(testInput.value, "the empty mask has no filled part").toBe("");
+    expect(q.maskHintModel.tail, "the placeholder stays until a part is filled").toBe("");
+
+    testInput.setSelectionRange(0, 0);
     testInput.dispatchEvent(new Event("click"));
-    expect(testInput.selectionStart, "the caret is moved to the first part").toBe(0);
+    expect(testInput.selectionStart, "the caret is at the first part").toBe(0);
 
     testInput.dispatchEvent(new Event("blur"));
     expect(testInput.value, "the placeholder is shown again on blur").toBe("");
+    expect(q.maskHintModel.tail, "the hint is hidden with the mask").toBe("");
 
+    testInput.dispatchEvent(new Event("focus"));
+    q.maskHintModel["adapter"].beforeInputHandler({ data: "1", inputType: "insertText", target: testInput, preventDefault: (): void => {} });
+    expect(q.maskHintModel.tail, "the hint follows the first digit").not.toBe("");
+
+    testInput.remove();
+  });
+
+  test("A placeholder hides the hint before the input element is rendered", () => {
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", placeholder: "Enter", maskType: "pattern", maskSettings: { pattern: "999-99" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    expect(q.maskHintModel.tail, "the first render shows the placeholder").toBe("");
+    expect(q.maskHintModel.text).toBe("");
+    q.value = "12";
+    expect(q.maskHintModel.text).toBe("12");
+    expect(q.maskHintModel.tail, "an entered value has a hint").toBe("_-__");
+  });
+
+  test("A pattern mask displays the entered part in the input and the rest as the hint", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "+1(999)-999" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    expect(q.maskHintModel.hasHint, "the input is wrapped for the hint").toBe(true);
+    expect(q.maskHintModel.text, "the element value before the element is rendered").toBe("");
+    expect(q.inputValue, "the model keeps the whole masked text").toBe("+1(___)-___");
+
+    q.afterRenderQuestionElement(testInput);
+    expect(testInput.value).toBe("");
+    expect(q.maskHintModel.text, "nothing is entered yet").toBe("");
+    expect(q.maskHintModel.tail).toBe("+1(___)-___");
+
+    testInput.focus();
+    q.maskHintModel["adapter"].updateInputElementText("+1(12");
+    expect(q.maskHintModel.text, "a rerender keeps the text typed before the blur").toBe("+1(12");
+    q.onBlur({ target: testInput });
+    expect(q.inputValue, "the element text is restored to the whole masked text").toBe("+1(12_)-___");
+    expect(q.isEmpty(), "an incomplete entry has no value").toBe(true);
+    expect(q.maskHintModel.text, "the element keeps the entered part").toBe("+1(12");
+
+    q.maskHintModel["adapter"].updateInputElementText("+1(123)-456");
+    testInput.blur();
+    q.onBlur({ target: testInput });
+    expect(q.value, "a complete entry").toBe("1123456");
+    expect(q.maskHintModel.text).toBe("+1(123)-456");
+    expect(q.maskHintModel.tail, "a complete value has no hint").toBe("");
+
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
+  test("An erased pattern input is empty, not incomplete, when the element shows only the leading literals", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "+1(999)-999" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    q.afterRenderQuestionElement(testInput);
+    testInput.focus();
+    q.onBlur({ target: testInput });
+    expect(q.isEmpty(), "no value").toBe(true);
+    expect(q.validate(), "no incomplete mask error").toBe(true);
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
+  test("The input displays the whole masked text when the text is aligned to the right", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "pattern", maskSettings: { pattern: "999-99" } }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    q.value = "12";
+    q.afterRenderQuestionElement(testInput);
+    expect(testInput.value, "aligned to the left").toBe("12");
+    expect(q.maskHintModel.tail).toBe("_-__");
+
+    q.inputTextAlignment = "right";
+    expect(q.maskSettings.canShowMaskHint(q.inputTextAlignment), "the hint can't follow a right-aligned text").toBe(false);
+    expect(testInput.value, "the whole text").toBe("12_-__");
+    expect(q.maskHintModel.text).toBe("12_-__");
+    expect(q.maskHintModel.tail, "no hint").toBe("");
+
+    q.inputTextAlignment = "auto";
+    expect(testInput.value, "aligned to the start again").toBe("12");
+    expect(q.maskHintModel.tail).toBe("_-__");
+
+    q.beforeDestroyQuestionElement(testInput);
+    testInput.remove();
+  });
+
+  test("A numeric mask has no hint", () => {
+    const testInput = document.createElement("input");
+    document.body.appendChild(testInput);
+    const survey = new SurveyModel({ elements: [{ type: "text", name: "q1", maskType: "numeric" }] });
+    const q = survey.getQuestionByName("q1") as QuestionTextModel;
+    expect(q.maskHintModel.hasHint, "the input is not wrapped").toBe(false);
+    q.value = 1234.5;
+    q.afterRenderQuestionElement(testInput);
+    expect(testInput.value).toBe("1,234.5");
+    expect(q.maskHintModel.text).toBe("1,234.5");
+    expect(q.maskHintModel.tail).toBe("");
+
+    q.maskType = "pattern";
+    expect(q.maskHintModel.hasHint, "a pattern mask wraps the input").toBe(true);
+    q.beforeDestroyQuestionElement(testInput);
     testInput.remove();
   });
 });

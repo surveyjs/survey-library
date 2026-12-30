@@ -1653,7 +1653,7 @@ describe("Numeric mask", () => {
     });
     const q = <QuestionTextModel>survey.getQuestionByName("q");
     q.afterRenderQuestionElement(testInput);
-    const adapter: InputElementAdapter = q["maskInputAdapter"];
+    const adapter: InputElementAdapter = q.maskHintModel["adapter"];
     expect(survey.data, "after load").toEqual({ q: 1234.5 });
     expect(q.inputValue, "the shown value").toBe("1,234");
     expect(testInput.value, "the element").toBe("1,234");
@@ -2008,7 +2008,7 @@ describe("Numeric mask: localization", () => {
     const q = <QuestionTextModel>survey.getQuestionByName("q1");
     q.afterRenderQuestionElement(testInput);
     testInput.focus();
-    expect(q["maskInputAdapter"].isInputElementFocused, "the element is focused").toBe(true);
+    expect(q.maskHintModel["adapter"].isInputElementFocused, "the element is focused").toBe(true);
     // typed but not committed: the question value is still empty
     testInput.value = "1.234,5";
     expect(q.isEmpty(), "nothing is stored yet").toBe(true);
@@ -2072,7 +2072,7 @@ describe("Numeric mask: localization", () => {
       q.value = 1234;
       input.focus();
       input.setSelectionRange(0, input.value.length);
-      q["maskInputAdapter"].beforeInputHandler({
+      q.maskHintModel["adapter"].beforeInputHandler({
         data: null, inputType: "deleteContentBackward", target: input, preventDefault: () => { }
       });
       expect(input.value).toBe("");

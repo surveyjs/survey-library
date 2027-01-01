@@ -15,7 +15,7 @@ import { FunctionFactory } from "../../src/functionsfactory";
 import { settings } from "../../src/settings";
 import { Helpers } from "../../src/helpers";
 
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 describe("Expressions", () => {
   test("Logic Operand", () => {
     var expression = parse("true");
@@ -472,6 +472,71 @@ describe("Expressions", () => {
     expect(new ConditionRunner("'2026-12-30' = {start}").runValues({ start: start }), "a date string on the left").toBe(true);
     expect(new ConditionRunner("'2026-12-30' >= {start}").runValues({ start: start }), "a date string on the left, >=").toBe(true);
     expect(new ConditionRunner("'2026-12-30' < {start}").runValues({ start: start }), "a date string on the left, <").toBe(false);
+  });
+  // Runs every expression as it is written and with its sides swapped
+  function checkDateComparison(values: any, str: string, expected: "less" | "equal" | "greater"): void {
+    const run = (expression: string): boolean => new ConditionRunner(expression).runValues(values);
+    const info = "{start} is " + expected + ": ";
+    [["{start} = " + str, "equal"], [str + " = {start}", "equal"],
+      ["{start} > " + str, "greater"], [str + " < {start}", "greater"],
+      ["{start} < " + str, "less"], [str + " > {start}", "less"]].forEach(item => {
+      expect(run(item[0]), info + item[0]).toBe(item[1] === expected);
+    });
+    [["{start} <> " + str, "equal"], [str + " <> {start}", "equal"],
+      ["{start} <= " + str, "greater"], [str + " >= {start}", "greater"],
+      ["{start} >= " + str, "less"], [str + " <= {start}", "less"]].forEach(item => {
+      expect(run(item[0]), info + item[0]).toBe(item[1] !== expected);
+    });
+  }
+  test("A question with a date string keeps the time of the date it is compared with", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 30, 14, 35, 20));
+      const values = { d: "2026-12-30", start: "2026-12-30T14:35", end: "2026-12-31" };
+      const run = (expression: string): boolean => new ConditionRunner(expression).runValues(values);
+      expect(run("{d} < currentDate()"), "{d} < currentDate()").toBe(true);
+      expect(run("{d} <= currentDate()"), "{d} <= currentDate()").toBe(true);
+      expect(run("{d} = currentDate()"), "{d} = currentDate()").toBe(false);
+      expect(run("{d} >= currentDate()"), "{d} >= currentDate()").toBe(false);
+      expect(run("{end} >= dateAdd({start}, 1, 'days')"), "less than 24 hours").toBe(false);
+      expect(run("{end} < dateAdd({start}, 1, 'days')"), "less than 24 hours, <").toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  test("A date in the first minute of a day is not equal to a later time of that day", () => {
+    checkDateComparison({ start: new Date(2026, 11, 30, 0, 0, 20) }, "'2026-12-30T14:35'", "less");
+    checkDateComparison({ start: new Date(2026, 11, 30, 0, 0, 20) }, "'2026-12-30T00:00'", "equal");
+  });
+  test("A date at midnight is the whole day for a string with a time", () => {
+    checkDateComparison({ start: new Date(2026, 11, 30) }, "'2026-12-30T14:35'", "equal");
+    expect(new ConditionRunner("{at} = {start}").runValues({ at: "2026-12-30T14:35", start: new Date(2026, 11, 30) }),
+      "a question on the left").toBe(true);
+  });
+  test("A date string is a UTC day, settings.storeUtcDates = true", () => {
+    const storeUtcDates = settings.storeUtcDates;
+    settings.storeUtcDates = true;
+    try {
+      // One of the two moments belongs to another local day in every time zone but UTC
+      ["2026-12-30T00:30:00Z", "2026-12-30T23:30:00Z"].forEach(moment => {
+        const values = { start: new Date(moment) };
+        checkDateComparison(values, "'2026-12-29'", "greater");
+        checkDateComparison(values, "'2026-12-30'", "equal");
+        checkDateComparison(values, "'2026-12-31'", "less");
+      });
+      checkDateComparison({ start: new Date(2026, 11, 30, 14, 35) }, "'12/30/2026'", "equal");
+    } finally {
+      settings.storeUtcDates = storeUtcDates;
+    }
+  });
+  test("The precision of a date string comes from its time and not from its length", () => {
+    const start = new Date(2026, 0, 5, 9, 35, 20);
+    ["'1/5/2026'", "'January 5, 2026'", "'1/5/2026 9:35'", "'1/5/2026 9:35:20'", "'January 5, 2026 9:35'"].forEach(str => {
+      checkDateComparison({ start: start }, str, "equal");
+    });
+    checkDateComparison({ start: start }, "'1/5/2026 9:34'", "greater");
+    checkDateComparison({ start: start }, "'1/5/2026 9:36'", "less");
+    checkDateComparison({ start: start }, "'1/5/2026 9:35:21'", "less");
   });
   test("Run dateDiff by hours", () => {
     const runner = new ExpressionRunner("dateDiff({d1}, {d2}, 'hours')");

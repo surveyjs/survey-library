@@ -3,32 +3,7 @@ import { settings } from "../settings";
 import { ISurvey } from "../interfaces/survey-interfaces";
 import { ConditionsParser } from "./conditionsParser";
 import { getConditionDefaultOperator } from "./conditionOperators";
-import { Operand, UnaryOperand, BinaryOperand, Variable, Const, ArrayOperand } from "../expressions/expressions";
-
-// The operator "const op {question}" turns into once the sides are swapped - a row names the question
-// first - or undefined when no operator says the same thing that way. The swap is its own inverse, so a
-// value-first row is written back with it too. Equality reads the same both ways and an ordering
-// operator is mirrored. contains, notcontains and allof have no mirror, and
-// anyof / noneof read an empty value differently on each side ("['a'] anyof {q1}" is true for an
-// empty q1, "{q1} anyof ['a']" is false), so such a text stays text, as does any operator added to
-// the language later. The swap keeps the meaning for strings, numbers, booleans, arrays and dates.
-function getSwappedOperator(operator: string): string {
-  switch(operator) {
-    case "equal":
-    case "notequal":
-      return operator;
-    case "less":
-      return "greater";
-    case "greater":
-      return "less";
-    case "lessorequal":
-      return "greaterorequal";
-    case "greaterorequal":
-      return "lessorequal";
-    default:
-      return undefined;
-  }
-}
+import { Operand, UnaryOperand, BinaryOperand, Variable, Const, ArrayOperand, getSwappedOperator } from "../expressions/expressions";
 
 function operatorToText(op: string): string {
   if (op == "equal") return "=";

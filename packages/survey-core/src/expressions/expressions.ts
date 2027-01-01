@@ -1002,8 +1002,9 @@ export class OperandMaker {
   }
   // convertValForDateCompare trims a date in place, so it gets copies: an operand can be a stored value
   private static convertOperandsForDateCompare(left: any, right: any): Array<any> {
-    if (left instanceof Date && typeof right === "string") left = new Date(left.getTime());
-    if (right instanceof Date && typeof left === "string") right = new Date(right.getTime());
+    // the date is cut to the precision of the string on either side of the operator
+    if (left instanceof Date && typeof right === "string") left = OperandMaker.convertValForDateCompare(new Date(left.getTime()), right);
+    if (right instanceof Date && typeof left === "string") right = OperandMaker.convertValForDateCompare(new Date(right.getTime()), left);
     left = OperandMaker.convertValForDateCompare(left, right);
     right = OperandMaker.convertValForDateCompare(right, left);
     return [left, right];

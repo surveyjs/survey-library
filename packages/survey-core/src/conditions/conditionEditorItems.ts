@@ -11,9 +11,7 @@ import { Operand, UnaryOperand, BinaryOperand, Variable, Const, ArrayOperand } f
 // operator is mirrored. contains, notcontains and allof have no mirror, and
 // anyof / noneof read an empty value differently on each side ("['a'] anyof {q1}" is true for an
 // empty q1, "{q1} anyof ['a']" is false), so such a text stays text, as does any operator added to
-// the language later. The swap keeps the meaning for strings, numbers, booleans and arrays. A Date
-// value with a time part compared to a date string is the known exception: convertValForDateCompare
-// trims a Date to the string's precision only when the Date is on the left.
+// the language later. The swap keeps the meaning for strings, numbers, booleans, arrays and dates.
 function getSwappedOperator(operator: string): string {
   switch(operator) {
     case "equal":

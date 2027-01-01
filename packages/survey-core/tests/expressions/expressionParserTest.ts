@@ -459,6 +459,20 @@ describe("Expressions", () => {
       });
     });
   });
+  test("Comparing a date with a string gives the same result on either side of the operator", () => {
+    const start = new Date(2026, 11, 30, 14, 35, 20, 123);
+    const mirror: { [op: string]: string } = { "=": "=", "<>": "<>", ">": "<", "<": ">", ">=": "<=", "<=": ">=" };
+    ["=", "<>", ">", "<", ">=", "<="].forEach(op => {
+      ["'2026-12-30'", "'2026-12-30T14:35'", "'2026-12-29'", "'2026-12-31'"].forEach(str => {
+        const dateFirst = new ConditionRunner("{start} " + op + " " + str).runValues({ start: start });
+        const stringFirst = new ConditionRunner(str + " " + mirror[op] + " {start}").runValues({ start: start });
+        expect(stringFirst, str + " " + mirror[op] + " {start}").toBe(dateFirst);
+      });
+    });
+    expect(new ConditionRunner("'2026-12-30' = {start}").runValues({ start: start }), "a date string on the left").toBe(true);
+    expect(new ConditionRunner("'2026-12-30' >= {start}").runValues({ start: start }), "a date string on the left, >=").toBe(true);
+    expect(new ConditionRunner("'2026-12-30' < {start}").runValues({ start: start }), "a date string on the left, <").toBe(false);
+  });
   test("Run dateDiff by hours", () => {
     const runner = new ExpressionRunner("dateDiff({d1}, {d2}, 'hours')");
     const d1 = new Date("2021-02-02");

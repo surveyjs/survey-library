@@ -134,8 +134,36 @@ const textCompareOperators: HashTable<"positive" | "negative"> = {
   notequal: "negative", notcontains: "negative", noneof: "negative"
 };
 
+// The operator "const op {question}" turns into once the sides are swapped - a row names the question
+// first - or undefined when no operator says the same thing that way. The swap is its own inverse, so a
+// value-first row is written back with it too. Equality reads the same both ways and an ordering
+// operator is mirrored. contains, notcontains and allof have no mirror, and
+// anyof / noneof read an empty value differently on each side ("['a'] anyof {q1}" is true for an
+// empty q1, "{q1} anyof ['a']" is false), so such a text stays text, as does any operator added to
+// the language later. The swap keeps the meaning for strings, numbers, booleans, arrays and dates.
+export function getSwappedOperator(operator: string): string {
+  switch(operator) {
+    case "equal":
+    case "notequal":
+      return operator;
+    case "less":
+      return "greater";
+    case "greater":
+      return "less";
+    case "lessorequal":
+      return "greaterorequal";
+    case "greaterorequal":
+      return "lessorequal";
+    default:
+      return undefined;
+  }
+}
+
 export class BinaryOperand extends Operand {
   private consumer: Function;
+  // Set for a comparison with a literal on the left: "'2026-12-30' >= {start}" is run as "{start} <= '2026-12-30'"
+  // when {start} is a date, so the date is read with the precision of the literal in both orders
+  private swappedConsumer: Function;
   private isArithmeticValue: boolean;
   private isTextCompare: boolean;
   private textVariable: Variable;
@@ -161,6 +189,9 @@ export class BinaryOperand extends Operand {
     this.isTextCompare = !isArithmeticOp && Object.prototype.hasOwnProperty.call(textCompareOperators, operatorName);
     if (this.isTextCompare) {
       this.textVariable = this.getTextVariable(this.left, this.right) || this.getTextVariable(this.right, this.left);
+    }
+    if (this.left instanceof Const && this.left.getType() === "const") {
+      this.swappedConsumer = getBinaryOperatorFunc(getSwappedOperator(operatorName));
     }
   }
   // A variable compared with a quoted literal: its text is compared before the converted value.
@@ -279,6 +310,9 @@ export class BinaryOperand extends Operand {
       let text = BinaryOperand.getFalsyText(this.left, left);
       if (text === undefined && !left) text = BinaryOperand.getFalsyText(this.right, right);
       if (text !== undefined) return text;
+    }
+    if (!!this.swappedConsumer && typeof left === "string" && right instanceof Date) {
+      return this.swappedConsumer.call(this, right, left, strictCompare, runtimeSettings);
     }
     return this.consumer.call(this, left, right, strictCompare, runtimeSettings);
   }
@@ -1002,29 +1036,43 @@ export class OperandMaker {
   }
   // convertValForDateCompare trims a date in place, so it gets copies: an operand can be a stored value
   private static convertOperandsForDateCompare(left: any, right: any): Array<any> {
-    if (left instanceof Date && typeof right === "string") left = new Date(left.getTime());
-    if (right instanceof Date && typeof left === "string") right = new Date(right.getTime());
-    left = OperandMaker.convertValForDateCompare(left, right);
-    right = OperandMaker.convertValForDateCompare(right, left);
+    if (left instanceof Date && typeof right === "string") {
+      const date = OperandMaker.convertValForDateCompare(new Date(left.getTime()), right);
+      // A date at midnight is the whole day. A date that only becomes midnight without its seconds is not
+      const origin = OperandMaker.getTimeInText(right) ? new Date(left.getTime()) : date;
+      return [date, OperandMaker.convertValForDateCompare(right, origin)];
+    }
+    // A question with a date string keeps the time of the date on the right: "{date} < currentDate()"
+    if (right instanceof Date && typeof left === "string") {
+      right = new Date(right.getTime());
+      left = OperandMaker.convertValForDateCompare(left, right);
+    }
     return [left, right];
+  }
+  // "9:35" or "9:35:20" (the seconds are the first group); null for a text that is a date only
+  private static getTimeInText(text: string): RegExpMatchArray {
+    return text.match(/\d{1,2}:\d{2}(:\d{2})?/);
+  }
+  // createDate reads such a text as UTC midnight
+  private static isUtcDay(text: string): boolean {
+    return settings.storeUtcDates && /^\d{4}-\d{2}-\d{2}$/.test(text);
   }
   static convertValForDateCompare(val: any, second: any): any {
     if (second instanceof Date && typeof val === "string") {
       const res = createDate("expression-operand", val);
       second.setMilliseconds(0);
-      if (second.getHours() > 0 || second.getMinutes() > 0 || second.getSeconds() > 0) return res;
+      if (OperandMaker.isUtcDay(val) || second.getHours() > 0 || second.getMinutes() > 0 || second.getSeconds() > 0) return res;
       res.setHours(0, 0, 0);
       return res;
     }
     if (typeof second === "string" && val instanceof Date) {
-      if (second.length < 17) {
+      const time = OperandMaker.getTimeInText(second);
+      if (OperandMaker.isUtcDay(second)) {
+        val.setUTCHours(0, 0, 0, 0);
+      } else if (!time) {
+        val.setHours(0, 0, 0, 0);
+      } else if (!time[1]) {
         val.setSeconds(0, 0);
-      }
-      if (second.length < 14) {
-        val.setMinutes(0, 0);
-      }
-      if (second.length < 11) {
-        val.setHours(0, 0);
       }
     }
     return val;

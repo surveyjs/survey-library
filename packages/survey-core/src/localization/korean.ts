@@ -467,8 +467,8 @@ export var koreanStrings = {
   keyboardHintBoldText: "굵기",
   // [Auto-translated] "for italics"
   keyboardHintItalicText: "이탤릭체에 대하여",
-  // [Auto-translated] "for underline"
-  keyboardHintUnderlineText: "밑줄 밑줄",
+  // "for underline"
+  keyboardHintUnderlineText: "밑줄",
   // [Auto-translated] "Formatting"
   richTextToolbar: "서식",
   // [Auto-translated] "Bold"
@@ -477,16 +477,16 @@ export var koreanStrings = {
   richTextItalic: "이탤릭",
   // [Auto-translated] "Underline"
   richTextUnderline: "밑줄 긋기",
-  // [Auto-translated] "Strikethrough"
-  richTextStrikethrough: "취소",
+  // "Strikethrough"
+  richTextStrikethrough: "취소선",
   // [Auto-translated] "Link"
   richTextLink: "링크",
   // [Auto-translated] "Bulleted list"
   richTextBulletedList: "글머리표 목록",
   // [Auto-translated] "Numbered list"
   richTextNumberedList: "번호가 매겨진 목록",
-  // [Auto-translated] "Clear formatting"
-  richTextClearFormatting: "명확한 서식",
+  // "Clear formatting"
+  richTextClearFormatting: "서식 지우기",
   // [Auto-translated] "URL"
   richTextLinkUrl: "URL",
   // [Auto-translated] "Link title"
@@ -498,7 +498,216 @@ export var koreanStrings = {
   // [Auto-translated] "Edit link"
   richTextEditLink: "편집 링크",
   // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
-  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:"
+  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:",
+  expressionFunctions: {
+    age: {
+      description: "생년월일로부터 만 나이를 계산합니다.",
+      params: {
+        birthdate: "생년월일입니다. 보통 {birthdate}와 같은 질문에서 읽어옵니다."
+      }
+    },
+    avg: {
+      description: "개별로 제공된 숫자나 배열에 담긴 숫자의 평균을 계산합니다.",
+      params: {
+        values: "평균을 구할 개별 숫자 또는 숫자 배열입니다."
+      }
+    },
+    avgInArray: {
+      description: "항목 컬렉션에서 지정한 데이터 필드의 숫자 평균을 계산합니다.",
+      params: {
+        question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
+        valueField: "평균을 구할 데이터 필드의 이름입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
+      }
+    },
+    count: {
+      description: "개별 값과 배열 항목을 함께 셉니다. 중첩 배열의 항목도 포함하며, `null`과 `undefined`는 건너뜁니다.",
+      params: {
+        values: "셀 개별 값 또는 값 배열입니다."
+      }
+    },
+    countInArray: {
+      description: "지정한 데이터 필드에 비어 있지 않은 값이 있는 항목이 몇 개인지 셉니다.",
+      params: {
+        question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
+        valueField: "값을 확인할 데이터 필드의 이름입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
+      }
+    },
+    currentDate: {
+      description: "현재 날짜와 시간을 반환합니다."
+    },
+    currentYear: {
+      description: "사용되지 않습니다. 대신 year() 함수를 사용하세요."
+    },
+    dateAdd: {
+      description: "날짜를 지정한 시간 단위만큼 이동합니다.",
+      params: {
+        date: "이동할 날짜입니다.",
+        numberToAdd: "더할 단위 수입니다. 빼려면 음수를 사용하세요.",
+        interval: "더하거나 뺄 단위입니다. 'days'(기본값), 'hours', 'minutes', 'seconds', 'months', 'years' 중 하나를 사용하세요."
+      }
+    },
+    dateDiff: {
+      description: "두 날짜의 차이를 요청한 단위로 측정합니다.",
+      params: {
+        fromDate: "비교의 시작 날짜입니다.",
+        toDate: "비교의 종료 날짜입니다.",
+        interval: "결과의 단위입니다. 'days'(기본값), 'hours', 'minutes', 'seconds', 'months', 'years' 중 하나를 사용하세요."
+      }
+    },
+    day: {
+      description: "날짜에서 해당 월의 일자를 1부터 31까지의 숫자로 추출합니다.",
+      params: {
+        date: "{startDate}와 같은 날짜 값입니다. 생략하거나 비어 있으면 오늘 날짜를 사용합니다."
+      }
+    },
+    diffDays: {
+      description: "사용되지 않습니다. 대신 diffDays() 함수를 사용하세요."
+    },
+    displayValue: {
+      description: "질문 답변의 표시 텍스트를 조회합니다.",
+      params: {
+        questionName: "'q1'과 같은 질문 이름입니다.",
+        value: "조회할 답변입니다. 예를 들어 선택지의 저장된 값입니다. 생략하거나 비어 있으면 현재 답변을 사용합니다."
+      }
+    },
+    getComment: {
+      description: "응답자가 질문에 입력한 코멘트를 반환합니다. 특정 선택지의 코멘트, 또는 '기타' 항목과 질문의 코멘트입니다.",
+      params: {
+        questionName: "따옴표로 감싼 값: 'q1'"
+      }
+    },
+    getDate: {
+      description: "값을 JavaScript Date로 변환합니다.",
+      params: {
+        value: "날짜 질문의 답변이나 '2026-01-15'와 같은 날짜 문자열입니다."
+      }
+    },
+    getYear: {
+      description: "사용되지 않습니다. 대신 year() 함수를 사용하세요."
+    },
+    hasValue: {
+      description: "설문 데이터에 키가 있으면 값이 비어 있어도(\"\", null, {} 또는 []) true를 반환하고, 키가 없으면 false를 반환합니다.",
+      params: {
+        name: "값 이름이나 경로를 따옴표로 감싼 값: 'q1', 'panel.q1', 'matrix.row1.col1'"
+      }
+    },
+    iif: {
+      description: "조건에 따라 두 값 중 하나를 선택합니다.",
+      params: {
+        condition: "어느 값을 반환할지 결정하는 표현식입니다.",
+        valueIfTrue: "조건이 참일 때의 결과입니다.",
+        valueIfFalse: "조건이 거짓일 때의 결과입니다."
+      }
+    },
+    isContainerReady: {
+      description: "지정한 페이지나 패널의 모든 질문이 유효성 검사를 통과하면 true를 반환합니다.",
+      params: {
+        nameOfPanelOrPage: "'page1'과 같이 검사할 페이지나 패널의 이름입니다."
+      }
+    },
+    isDisplayMode: {
+      description: "설문이 읽기 전용 표시 모드나 미리보기 모드이면 true를 반환합니다."
+    },
+    max: {
+      description: "개별 인수와 배열 항목 중에서 가장 큰 숫자를 찾습니다.",
+      params: {
+        values: "비교할 개별 숫자 또는 숫자 배열입니다."
+      }
+    },
+    maxInArray: {
+      description: "데이터 필드에서 가장 큰 숫자를 찾습니다. 그 숫자나 같은 항목의 다른 필드 값을 반환합니다.",
+      params: {
+        question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
+        valueField: "비교할 데이터 필드의 이름입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        returnFieldOrFilter: "데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 큰 숫자가 있는 항목의 값을 결과로 반환합니다.",
+        filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다. `returnFieldOrFilter`에 데이터 필드를 지정할 때 이 매개변수를 사용하세요."
+      }
+    },
+    min: {
+      description: "개별 인수와 배열 항목 중에서 가장 작은 숫자를 찾습니다.",
+      params: {
+        values: "비교할 개별 숫자 또는 숫자 배열입니다."
+      }
+    },
+    minInArray: {
+      description: "데이터 필드에서 가장 작은 숫자를 찾습니다. 그 숫자나 같은 항목의 다른 필드 값을 반환합니다.",
+      params: {
+        question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
+        valueField: "비교할 데이터 필드의 이름입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        returnFieldOrFilter: "데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 작은 숫자가 있는 항목의 값을 결과로 반환합니다.",
+        filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다. `returnFieldOrFilter`에 데이터 필드를 지정할 때 이 매개변수를 사용하세요."
+      }
+    },
+    month: {
+      description: "날짜에서 월을 1(1월)부터 12(12월)까지의 숫자로 추출합니다.",
+      params: {
+        date: "{startDate}와 같은 날짜 값입니다. 생략하거나 비어 있으면 오늘 날짜를 사용합니다."
+      }
+    },
+    propertyValue: {
+      description: "사용되지 않습니다. 대신 `{$q1.visible}`과 같은 속성 참조를 사용하세요.",
+      params: {
+        questionName: "'q1'과 같은 질문 이름입니다.",
+        propertyName: "'visible'과 같이 읽을 속성의 이름입니다."
+      }
+    },
+    round: {
+      description: "숫자를 지정한 정밀도에서 가장 가까운 값으로 반올림합니다.",
+      params: {
+        num: "반올림할 숫자입니다.",
+        precision: "소수 자릿수입니다. 기본값은 0이며 정수로 반올림합니다."
+      }
+    },
+    substring: {
+      description: "0부터 시작하는 문자 위치를 사용해 텍스트의 일부를 추출합니다.",
+      params: {
+        text: "추출할 원본 텍스트입니다. 숫자는 문자를 추출하기 전에 문자열로 변환됩니다.",
+        start: "포함할 첫 문자의 0부터 시작하는 위치입니다.",
+        end: "제외할 첫 문자의 0부터 시작하는 위치입니다. 기본값은 텍스트의 끝입니다."
+      }
+    },
+    sum: {
+      description: "개별 인수와 배열의 숫자를 더합니다. 중첩 배열도 포함합니다.",
+      params: {
+        values: "더할 개별 숫자 또는 숫자 배열입니다."
+      }
+    },
+    sumInArray: {
+      description: "항목 컬렉션에서 지정한 데이터 필드의 숫자를 더합니다.",
+      params: {
+        question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
+        dataFieldName: "합계를 구할 데이터 필드의 이름입니다. 예를 들어 `'total'`이라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
+      }
+    },
+    today: {
+      description: "오늘 날짜를 시간이 `00:00:00.000`으로 설정된 값으로 반환합니다. 일수를 더하거나 뺄 수 있습니다.",
+      params: {
+        daysToAdd: "오늘부터 이동할 일수입니다. 기본값은 0입니다. 어제는 -1을 사용하세요."
+      }
+    },
+    trunc: {
+      description: "지정한 소수 자릿수 이후의 숫자를 버립니다.",
+      params: {
+        num: "버림할 숫자입니다.",
+        precision: "유지할 소수 자릿수입니다. 기본값은 0이며 정수 부분만 유지합니다."
+      }
+    },
+    weekday: {
+      description: "날짜에서 요일을 0(일요일)부터 6(토요일)까지의 숫자로 추출합니다.",
+      params: {
+        date: "{startDate}와 같은 날짜 값입니다. 생략하거나 비어 있으면 오늘 날짜를 사용합니다."
+      }
+    },
+    year: {
+      description: "날짜에서 연도를 추출합니다.",
+      params: {
+        date: "{startDate}와 같은 날짜 값입니다. 생략하거나 비어 있으면 오늘 날짜를 사용합니다."
+      }
+    }
+  }
 };
 
 setupLocale({ localeCode: "ko", strings: koreanStrings, nativeName: "한국어", englishName: "Korean" });

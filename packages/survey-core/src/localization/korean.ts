@@ -463,12 +463,12 @@ export var koreanStrings = {
   keyboardHintOpenText: "열기",
   // "to close"
   keyboardHintCloseText: "닫기",
-  // [Auto-translated] "for bold"
-  keyboardHintBoldText: "굵기",
-  // [Auto-translated] "for italics"
-  keyboardHintItalicText: "이탤릭체에 대하여",
-  // [Auto-translated] "for underline"
-  keyboardHintUnderlineText: "밑줄 밑줄",
+  // "for bold"
+  keyboardHintBoldText: "굵게",
+  // "for italics"
+  keyboardHintItalicText: "이탤릭",
+  // "for underline"
+  keyboardHintUnderlineText: "밑줄",
   // [Auto-translated] "Formatting"
   richTextToolbar: "서식",
   // [Auto-translated] "Bold"
@@ -477,16 +477,16 @@ export var koreanStrings = {
   richTextItalic: "이탤릭",
   // [Auto-translated] "Underline"
   richTextUnderline: "밑줄 긋기",
-  // [Auto-translated] "Strikethrough"
-  richTextStrikethrough: "취소",
+  // "Strikethrough"
+  richTextStrikethrough: "취소선",
   // [Auto-translated] "Link"
   richTextLink: "링크",
   // [Auto-translated] "Bulleted list"
   richTextBulletedList: "글머리표 목록",
   // [Auto-translated] "Numbered list"
   richTextNumberedList: "번호가 매겨진 목록",
-  // [Auto-translated] "Clear formatting"
-  richTextClearFormatting: "명확한 서식",
+  // "Clear formatting"
+  richTextClearFormatting: "서식 지우기",
   // [Auto-translated] "URL"
   richTextLinkUrl: "URL",
   // [Auto-translated] "Link title"
@@ -495,10 +495,10 @@ export var koreanStrings = {
   richTextRemoveLink: "링크 제거",
   // [Auto-translated] "Copy link"
   richTextCopyLink: "링크 복사",
-  // [Auto-translated] "Edit link"
-  richTextEditLink: "편집 링크",
-  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
-  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:"
+  // "Edit link"
+  richTextEditLink: "링크 편집",
+  // "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// 또는 mailto:로 시작하는 링크를 입력하세요."
 };
 
 setupLocale({ localeCode: "ko", strings: koreanStrings, nativeName: "한국어", englishName: "Korean" });

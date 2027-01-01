@@ -325,7 +325,7 @@ export var englishStrings = {
       }
     },
     diffDays: {
-      description: "Obsolete. Use the diffDays() function instead."
+      description: "Obsolete. Use the dateDiff() function instead."
     },
     displayValue: {
       description: "Looks up the display text for a question's answer.",

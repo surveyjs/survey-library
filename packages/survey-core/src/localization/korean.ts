@@ -463,10 +463,10 @@ export var koreanStrings = {
   keyboardHintOpenText: "열기",
   // "to close"
   keyboardHintCloseText: "닫기",
-  // [Auto-translated] "for bold"
-  keyboardHintBoldText: "굵기",
-  // [Auto-translated] "for italics"
-  keyboardHintItalicText: "이탤릭체에 대하여",
+  // "for bold"
+  keyboardHintBoldText: "굵게",
+  // "for italics"
+  keyboardHintItalicText: "이탤릭",
   // "for underline"
   keyboardHintUnderlineText: "밑줄",
   // [Auto-translated] "Formatting"
@@ -495,10 +495,10 @@ export var koreanStrings = {
   richTextRemoveLink: "링크 제거",
   // [Auto-translated] "Copy link"
   richTextCopyLink: "링크 복사",
-  // [Auto-translated] "Edit link"
-  richTextEditLink: "편집 링크",
-  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
-  richTextLinkInvalid: "http://, https:// 또는 mailto로 시작하는 링크를 입력하세요:",
+  // "Edit link"
+  richTextEditLink: "링크 편집",
+  // "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// 또는 mailto:로 시작하는 링크를 입력하세요.",
   expressionFunctions: {
     age: {
       description: "생년월일로부터 만 나이를 계산합니다.",
@@ -516,21 +516,21 @@ export var koreanStrings = {
       description: "항목 컬렉션에서 지정한 데이터 필드의 숫자 평균을 계산합니다.",
       params: {
         question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
-        valueField: "평균을 구할 데이터 필드의 이름입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        valueField: "평균을 구할 데이터 필드의 이름을 따옴표로 감싼 값입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
         filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
       }
     },
     count: {
       description: "개별 값과 배열 항목을 함께 셉니다. 중첩 배열의 항목도 포함하며, `null`과 `undefined`는 건너뜁니다.",
       params: {
-        values: "셀 개별 값 또는 값 배열입니다."
+        values: "개수를 셀 개별 값 또는 값 배열입니다."
       }
     },
     countInArray: {
       description: "지정한 데이터 필드에 비어 있지 않은 값이 있는 항목이 몇 개인지 셉니다.",
       params: {
         question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
-        valueField: "값을 확인할 데이터 필드의 이름입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        valueField: "값을 확인할 데이터 필드의 이름을 따옴표로 감싼 값입니다. 예를 들어 `'quantity'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
         filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
       }
     },
@@ -563,12 +563,12 @@ export var koreanStrings = {
       }
     },
     diffDays: {
-      description: "사용되지 않습니다. 대신 diffDays() 함수를 사용하세요."
+      description: "사용되지 않습니다. 대신 dateDiff() 함수를 사용하세요."
     },
     displayValue: {
       description: "질문 답변의 표시 텍스트를 조회합니다.",
       params: {
-        questionName: "'q1'과 같은 질문 이름입니다.",
+        questionName: "'q1'과 같이 따옴표로 감싼 질문 이름입니다.",
         value: "조회할 답변입니다. 예를 들어 선택지의 저장된 값입니다. 생략하거나 비어 있으면 현재 답변을 사용합니다."
       }
     },
@@ -590,7 +590,7 @@ export var koreanStrings = {
     hasValue: {
       description: "설문 데이터에 키가 있으면 값이 비어 있어도(\"\", null, {} 또는 []) true를 반환하고, 키가 없으면 false를 반환합니다.",
       params: {
-        name: "값 이름이나 경로를 따옴표로 감싼 값: 'q1', 'panel.q1', 'matrix.row1.col1'"
+        name: "따옴표로 감싼 값 이름 또는 경로: 'q1', 'panel.q1', 'matrix.row1.col1'"
       }
     },
     iif: {
@@ -604,7 +604,7 @@ export var koreanStrings = {
     isContainerReady: {
       description: "지정한 페이지나 패널의 모든 질문이 유효성 검사를 통과하면 true를 반환합니다.",
       params: {
-        nameOfPanelOrPage: "'page1'과 같이 검사할 페이지나 패널의 이름입니다."
+        nameOfPanelOrPage: "검사할 페이지나 패널의 이름을 'page1'과 같이 따옴표로 감싼 값입니다."
       }
     },
     isDisplayMode: {
@@ -620,8 +620,8 @@ export var koreanStrings = {
       description: "데이터 필드에서 가장 큰 숫자를 찾습니다. 그 숫자나 같은 항목의 다른 필드 값을 반환합니다.",
       params: {
         question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
-        valueField: "비교할 데이터 필드의 이름입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
-        returnFieldOrFilter: "데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 큰 숫자가 있는 항목의 값을 결과로 반환합니다.",
+        valueField: "비교할 데이터 필드의 이름을 따옴표로 감싼 값입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        returnFieldOrFilter: "따옴표로 감싼 데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 큰 숫자가 있는 항목의 값을 결과로 반환합니다.",
         filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다. `returnFieldOrFilter`에 데이터 필드를 지정할 때 이 매개변수를 사용하세요."
       }
     },
@@ -635,8 +635,8 @@ export var koreanStrings = {
       description: "데이터 필드에서 가장 작은 숫자를 찾습니다. 그 숫자나 같은 항목의 다른 필드 값을 반환합니다.",
       params: {
         question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
-        valueField: "비교할 데이터 필드의 이름입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
-        returnFieldOrFilter: "데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 작은 숫자가 있는 항목의 값을 결과로 반환합니다.",
+        valueField: "비교할 데이터 필드의 이름을 따옴표로 감싼 값입니다. 예를 들어 `'price'`라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        returnFieldOrFilter: "따옴표로 감싼 데이터 필드 이름이나 필터 표현식입니다. 필드 이름을 전달하면 가장 작은 숫자가 있는 항목의 값을 결과로 반환합니다.",
         filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다. `returnFieldOrFilter`에 데이터 필드를 지정할 때 이 매개변수를 사용하세요."
       }
     },
@@ -649,8 +649,8 @@ export var koreanStrings = {
     propertyValue: {
       description: "사용되지 않습니다. 대신 `{$q1.visible}`과 같은 속성 참조를 사용하세요.",
       params: {
-        questionName: "'q1'과 같은 질문 이름입니다.",
-        propertyName: "'visible'과 같이 읽을 속성의 이름입니다."
+        questionName: "'q1'과 같이 따옴표로 감싼 질문 이름입니다.",
+        propertyName: "읽을 속성의 이름을 'visible'과 같이 따옴표로 감싼 값입니다."
       }
     },
     round: {
@@ -678,7 +678,7 @@ export var koreanStrings = {
       description: "항목 컬렉션에서 지정한 데이터 필드의 숫자를 더합니다.",
       params: {
         question: "읽어올 항목 컬렉션입니다. 예를 들어 `{orders}`로 참조하는 다중 선택 매트릭스, 동적 매트릭스 또는 동적 패널의 답변입니다.",
-        dataFieldName: "합계를 구할 데이터 필드의 이름입니다. 예를 들어 `'total'`이라는 이름의 매트릭스 열이나 패널 질문입니다.",
+        dataFieldName: "합계를 구할 데이터 필드의 이름을 따옴표로 감싼 값입니다. 예를 들어 `'total'`이라는 이름의 매트릭스 열이나 패널 질문입니다.",
         filter: "필드 값으로 항목을 선택하는 표현식입니다. 예를 들어 `{price} > 0`입니다."
       }
     },

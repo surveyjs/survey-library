@@ -988,7 +988,11 @@ function today(params: any[]) {
     res.setUTCHours(0, 0, 0, 0);
   }
   if (Array.isArray(params) && params.length == 1) {
-    res.setDate(res.getDate() + params[0]);
+    // a string offset ("1") must be added as a number, not concatenated
+    const daysToAdd = Helpers.getNumber(params[0]);
+    if (!isNaN(daysToAdd)) {
+      res.setDate(res.getDate() + daysToAdd);
+    }
   }
   return res;
 }

@@ -1811,6 +1811,17 @@ describe("Expressions", () => {
     expect(runner.runValues({}), "today(1) <= today(10)").toEqual(true);
   });
 
+  test("today(daysToAdd) adds a string offset as a number", () => {
+    const base = new ExpressionRunner("today()").runValues({}) as Date;
+    const addDays = (n: number) => { const d = new Date(base.getTime()); d.setDate(d.getDate() + n); return d.getTime(); };
+    expect(new ExpressionRunner("today('1')").runValues({}).getTime(), "string literal").toBe(addDays(1));
+    expect(new ExpressionRunner("today({n})").runValues({ n: "2" }).getTime(), "string value").toBe(addDays(2));
+    expect(new ExpressionRunner("today({n})").runValues({ n: "-3" }).getTime(), "negative string value").toBe(addDays(-3));
+    expect(new ExpressionRunner("today(1)").runValues({}).getTime(), "number").toBe(addDays(1));
+    expect(new ExpressionRunner("today(0)").runValues({}).getTime(), "zero").toBe(addDays(0));
+    expect(new ExpressionRunner("today()").runValues({}).getTime(), "no offset").toBe(addDays(0));
+  });
+
   test("year, month, day, weekday", () => {
     let runner = new ExpressionRunner("year('2023-07-28')");
     expect(runner.runValues({}), "year").toEqual(2023);

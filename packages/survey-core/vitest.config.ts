@@ -34,6 +34,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // The longer path first: the aliases are prefix matches applied in order.
+      "survey-core/interview": path.resolve(__dirname, "./entries/interview.ts"),
       "survey-core/collaboration": path.resolve(__dirname, "./entries/collaboration.ts"),
       "survey-core/tester": path.resolve(__dirname, "./entries/tester.ts"),
       "survey-core/query": path.resolve(__dirname, "./entries/query.ts"),

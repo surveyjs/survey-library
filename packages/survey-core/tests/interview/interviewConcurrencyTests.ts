@@ -1,0 +1,52 @@
+import { createInterview } from "survey-core/interview";
+
+import { describe, expect, test } from "vitest";
+
+// A host that does not await one call before the next - two calls an agent sent in one turn, a
+// chat widget that fires on every keystroke - gets the same answers as one that does: the mutating
+// calls of one interview run one after the other.
+
+const json = {
+  elements: [
+    { type: "text", name: "q1" },
+    { type: "text", name: "q2", visibleIf: "{q1} notempty" },
+    { type: "text", name: "q3", isRequired: true },
+  ],
+};
+
+describe("concurrent calls on one interview (issue #11818)", () => {
+  test("Two answer calls without an await between them answer as two sequential calls", async () => {
+    const sequential = await createInterview(json);
+    const first = await sequential.answer("a");
+    const second = await sequential.answer("b");
+
+    const iv = await createInterview(json);
+    const results = await Promise.all([iv.answer("a"), iv.answer("b")]);
+    expect(iv.survey.data).toEqual({ q1: "a", q2: "b" });
+    expect(results[0]).toEqual(first);
+    expect(results[1]).toEqual(second);
+  });
+
+  test("A call that rejects does not block the next one", async () => {
+    const iv = await createInterview(json);
+    const broken: any = {};
+    Object.defineProperty(broken, "action", { enumerable: true, get: () => { throw new Error("broken value"); } });
+    const failing = iv.answer(broken);
+    const good = iv.answer("q3", "c");
+    await expect(failing).rejects.toThrow("broken value");
+    expect((await good).errors).toEqual([]);
+    expect(iv.survey.data).toEqual({ q3: "c" });
+  });
+
+  test("A call on an idle interview starts at once", async () => {
+    const iv = await createInterview(json);
+    const pending = iv.answer("a");
+    // The write is synchronous up to the settle, as it was before the calls were serialized: a host
+    // reading the model right after the call sees the value it sent.
+    expect(iv.survey.getValue("q1")).toBe("a");
+    await pending;
+    const next = iv.answer("b");
+    expect(iv.survey.getValue("q2")).toBe("b");
+    await next;
+  });
+});

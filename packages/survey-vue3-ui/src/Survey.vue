@@ -175,7 +175,7 @@ const vueSurvey = computed((): SurveyModel => {
   return toRaw(survey) as SurveyModel;
 });
 const pageId = computed(() => {
-  return vueSurvey.value.activePage ? vueSurvey.value.activePage.id : "";
+  return vueSurvey.value.activePage ? vueSurvey.value.activePage.renderedId : "";
 });
 const getActivePageId = () => {
   const id = pageId.value;

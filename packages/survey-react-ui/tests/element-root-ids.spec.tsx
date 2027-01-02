@@ -74,4 +74,10 @@ describe("Element roots render renderedId", () => {
     expect(rootId("[data-name='q1']")).toBe(q1.id);
     expect(byId(panel.id)?.className).toBe(panel.getContainerCss());
   });
+  it("The survey body carries the renderedId of the active page, Bug#12700", () => {
+    const survey = createSurvey("x-");
+    render(survey);
+    expect(byId("x-" + survey.activePage.id)?.className).toBe(survey.bodyCss);
+    expect(byId(survey.activePage.id)).toBeNull();
+  });
 });

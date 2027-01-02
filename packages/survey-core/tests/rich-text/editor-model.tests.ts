@@ -898,6 +898,40 @@ describe("rich text editor model", () => {
     popup.hide();
   });
 
+  test("the link popup does not repeat element ids of the survey and of other link popups, Bug#12700", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "question1", title: "First name" },
+        { type: "richtext", name: "question2", title: "Notes" },
+        { type: "richtext", name: "question3", title: "Comments" }
+      ]
+    });
+    const getIds = (item: SurveyModel): string[] => {
+      const res = [item.currentPage.renderedId];
+      item.getAllQuestions().forEach(q => res.push(q.renderedId, q.inputId, q.ariaTitleId));
+      item.navigationBar.actions.forEach(action => res.push(action.renderedId));
+      return res;
+    };
+    const ids = getIds(survey);
+    // A closed popup stays on the page, so the popups of two questions are compared too. The last editor has no question.
+    const models = [
+      new RichTextEditorModel(survey.getQuestionByName("question2") as QuestionRichTextModel),
+      new RichTextEditorModel(survey.getQuestionByName("question3") as QuestionRichTextModel),
+      new RichTextEditorModel()
+    ];
+    models.forEach(model => {
+      const linkSurvey = linkPopup(model).contentComponentData.survey;
+      expect(linkSurvey.needRenderIcons, "a second icon sprite repeats the ids of the icons").toBe(false);
+      ["url", "text"].forEach(name => {
+        const question = linkSurvey.getQuestionByName(name);
+        expect(question.a11y_input_ariaLabelledBy, name).toBe(question.ariaTitleId);
+      });
+      ids.push(...getIds(linkSurvey));
+    });
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+    models.forEach(model => model.dispose());
+  });
+
   test("the link popup validates the url and stores a safe link", async () => {
     const survey = new SurveyModel({ elements: [{ type: "richtext", name: "c" }] });
     const question = survey.getQuestionByName("c") as QuestionRichTextModel;

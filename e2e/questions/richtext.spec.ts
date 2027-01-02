@@ -376,6 +376,33 @@ frameworks.forEach((framework) => {
       expect(await questionValue(page)).toBe("<a href=\"https://surveyjs.io\" target=\"_blank\" rel=\"noopener noreferrer\">docs</a>");
     });
 
+    test("the link popups do not repeat element ids and their inputs have own accessible names, Bug#12700", async ({ page }) => {
+      await initSurvey(page, framework, {
+        elements: [
+          { type: "text", name: "question1", title: "First name" },
+          { type: "richtext", name: "question2", title: "Notes", defaultValue: "<p>Some text</p>" },
+          { type: "richtext", name: "question3", title: "Comments", defaultValue: "<p>Some text</p>" }
+        ]
+      });
+      const dialog = page.locator(linkPopup).filter({ visible: true });
+      // The closed popup of the first question stays on the page while the second one is open.
+      for (const name of ["question2", "question3"]) {
+        const question = page.locator(`[data-name='${name}']`);
+        await question.locator(area).click();
+        await page.keyboard.press("Control+A");
+        await question.getByRole("button", { name: "Link", exact: true }).click();
+        await expect(dialog.locator("input").nth(0)).toBeFocused();
+        await expect(dialog.locator("input").nth(0)).toHaveAccessibleName("URL");
+        await expect(dialog.locator("input").nth(1)).toHaveAccessibleName("Link title");
+        const ids = await getIds(page.locator("[id]"));
+        const popupIds = await getIds(page.locator(".sd-rich-text__link-popup [id]"));
+        expect(popupIds.length).toBeGreaterThan(0);
+        expect(popupIds.filter(id => ids.indexOf(id) !== ids.lastIndexOf(id))).toEqual([]);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      }
+    });
+
     test("a link keeps paragraphs, marks and the space at the edge, and undo reverts it", async ({ page }) => {
       await initSurvey(page, framework, { elements: [{ type: "richtext", name: "q" }] });
       await setEditorHtml(page, "<p>one <strong>two</strong></p><p>three four</p>");
@@ -735,6 +762,10 @@ frameworks.forEach((framework) => {
     });
   });
 });
+
+function getIds(elements: Locator): Promise<Array<string>> {
+  return elements.evaluateAll(items => items.map(item => item.id));
+}
 
 function tool(page: Page, name: string): Locator {
   return page.locator(".sd-question").first().getByRole("button", { name: name, exact: true });

@@ -24,7 +24,7 @@
                   <ng-template [component]="{ name: 'sv-components-container', data: { survey: model, container: 'left' } }"></ng-template>
                   <div class="sv-components-column sv-components-column--expandable">
                     <ng-template [component]="{ name: 'sv-components-container', data: { survey: model, container: 'center' } }"></ng-template>
-                    <div [class]="model.bodyCss" [style.maxWidth]="model.renderedWidth" [id]="model.activePage ? model.activePage.id : ''">
+                    <div [class]="model.bodyCss" [style.maxWidth]="model.renderedWidth" [id]="model.activePage ? model.activePage.renderedId : ''">
                       <ng-template [component]="{ name: 'sv-components-container', data: { survey: model, container: 'contentTop' } }"></ng-template>
                       <ng-container *ngIf="model.activePage"> 
                         <ng-template [component]="{ name: model.pageComponent || 'sv-page', data: { model: model.activePage, survey: model }, key: key }"></ng-template>

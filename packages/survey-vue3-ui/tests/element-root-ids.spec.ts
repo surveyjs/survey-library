@@ -68,4 +68,10 @@ describe("Element roots render renderedId", () => {
     expect(classOf(q1.id)).toBe(q1.getRootCss());
     expect(classOf(panel.id)).toBe(panel.getContainerCss());
   });
+  it("The survey body carries the renderedId of the active page, Bug#12700", () => {
+    const survey = createSurvey("x-");
+    render(survey);
+    expect(classOf("x-" + survey.activePage.id)).toBe(survey.bodyCss);
+    expect(classOf(survey.activePage.id)).toBeNull();
+  });
 });

@@ -14,6 +14,7 @@ import "../src/localization/portuguese";
 import "../src/localization/portuguese-br";
 import "../src/localization/greek";
 import "../src/localization/arabic";
+import "../src/localization/turkish";
 import { QuestionCheckboxBase } from "../src/question_baseselect";
 import { englishStrings } from "../src/localization/english";
 
@@ -284,6 +285,17 @@ describe("LocalizationsTests", () => {
     expect(getString("filterEditExpression"), "is translated").toBe("Editar...");
     expect(getString("timerSec"), "is abbreviated as sec").toBe("seg");
     expect(getString("ok")).toBe("OK");
+  });
+
+  test("tr: translations use the right meaning of the English text", () => {
+    const getString = (name: string) => surveyLocalization.getString(name, "tr");
+    expect(getString("keyboardHintSubmitText"), "to send, not to surrender").toBe("göndermek için"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("keyboardHintNewLineText"), "a line of text, not a phone line").toBe("yeni satır için"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("moveRowAriaLabel"), "says that the row is moved").toBe("{0}. satırı taşı"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("conditionOperatorContains"), "contains, not its content").toBe("İçerir"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("conditionOperatorNotcontains"), "is negative").toBe("İçermez"); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
+    expect(getString("filterClearChip"), "to clear, not clean").toBe("{0} filtresini temizle");
+    expect(getString("textMinMaxLength"), "the limits are inclusive").toBe("Lütfen en az {0}, en fazla {1} karakter girin."); // eslint-disable-line surveyjs/eslint-plugin-i18n/only-english-or-code
   });
 
   test("Support language dialect & current locale", () => {

@@ -9,52 +9,52 @@ export var turkishSurveyStrings = {
   pageFirstText: "İlk",
   // [Auto-translated] "Last"
   pageLastText: "Son",
-  // [Auto-translated] "of {0}"
-  pagerTotalText: "{0}",
+  // "of {0}"
+  pagerTotalText: "/ {0}",
   // [Auto-translated] "Select Page"
   pagerSelectPageTitle: "Sayfa Seç",
-  // [Auto-translated] "Sort by {0}"
-  sortByColumnText: "Sıralayın {0}",
+  // "Sort by {0}"
+  sortByColumnText: "{0} sütununa göre sırala",
   // [Auto-translated] "High - Low"
   sortHighLowText: "Yüksek - Düşük",
   // [Auto-translated] "Low - High"
   sortLowHighText: "Düşük - Yüksek",
-  // [Auto-translated] "Alphabet, A - Z"
-  sortAZText: "Alfabe, A - Z",
-  // [Auto-translated] "Alphabet, Z - A"
-  sortZAText: "Alfabe, Z - A",
-  // [Auto-translated] "Newest first"
-  sortNewestFirstText: "En yeni ilk",
-  // [Auto-translated] "Oldest first"
-  sortOldestFirstText: "İlk en yaşlı",
-  // [Auto-translated] "Sorted by {0}"
-  sortOrderText: "Sıralanmış {0}",
+  // "Alphabet, A - Z"
+  sortAZText: "Alfabetik, A - Z",
+  // "Alphabet, Z - A"
+  sortZAText: "Alfabetik, Z - A",
+  // "Newest first"
+  sortNewestFirstText: "Önce en yeni",
+  // "Oldest first"
+  sortOldestFirstText: "Önce en eski",
+  // "Sorted by {0}"
+  sortOrderText: "Sıralama: {0}",
   // [Auto-translated] "{0} ({1})"
   sortOrderLevelText: "{0} ({1})",
   // [Auto-translated] "{0}, then by {1}"
   sortOrderNextText: "{0}, sonra {1}",
-  // [Auto-translated] "Sort by"
-  sortByText: "Sıralayın",
+  // "Sort by"
+  sortByText: "Sıralama ölçütü",
   // [Auto-translated] "Default"
   sortDefaultText: "Varsayılan",
   // [Auto-translated] "Sort field"
   sortFieldAriaLabel: "Sıralama alanı",
-  // [Auto-translated] "Sort order"
-  sortDirectionAriaLabel: "Sıralama sırası",
+  // "Sort order"
+  sortDirectionAriaLabel: "Sıralama yönü",
   // [Auto-translated] "Add sort level"
   sortAddLevelText: "Sıralama seviyesi ekleyin",
-  // [Auto-translated] "Remove sort level {0}"
-  sortRemoveLevelText: "Sıralama seviyesini kaldır {0}",
-  // [Auto-translated] "Sort field {0}"
-  sortLevelFieldAriaLabel: "Alanı {0}",
-  // [Auto-translated] "Sort order {0}"
-  sortLevelDirectionAriaLabel: "Sıralama sırası {0}",
+  // "Remove sort level {0}"
+  sortRemoveLevelText: "{0}. sıralama seviyesini kaldır",
+  // "Sort field {0}"
+  sortLevelFieldAriaLabel: "{0}. sıralama alanı",
+  // "Sort order {0}"
+  sortLevelDirectionAriaLabel: "{0}. sıralama yönü",
   // [Auto-translated] "Show all sort levels"
   sortMoreAriaLabel: "Tüm sıralama seviyelerini göster",
   // [Auto-translated] "Add New"
   sortAddNewText: "Yeni Ekle",
-  // [Auto-translated] "Move sort level {0}"
-  sortMoveLevelAriaLabel: "Taşınma sıralaması seviyesi {0}",
+  // "Move sort level {0}"
+  sortMoveLevelAriaLabel: "{0}. sıralama seviyesini taşı",
   // "Complete"
   completeText: "Tamamla",
   // "Preview"
@@ -71,8 +71,8 @@ export var turkishSurveyStrings = {
   otherItemText: "Diğer (açıklayınız)",
   // "None"
   noneItemText: "Hiçbiri",
-  // [Auto-translated] "Refuse to answer"
-  refuseItemText: "Cevap vermeyi reddet",
+  // "Refuse to answer"
+  refuseItemText: "Cevap vermek istemiyorum",
   // [Auto-translated] "Don't know"
   dontKnowItemText: "Bilmiyorum",
   // "Select All"
@@ -103,8 +103,8 @@ export var turkishSurveyStrings = {
   placeholder: "Seçiniz...",
   // "Select..."
   ratingOptionsCaption: "Seçiniz...",
-  // [Auto-translated] "Select..."
-  buttongroupOptionsCaption: "Seçmek...",
+  // "Select..."
+  buttongroupOptionsCaption: "Seçiniz...",
   // "value"
   value: "değer",
   // "Response required."
@@ -131,16 +131,16 @@ export var turkishSurveyStrings = {
   maxError: "Değer {0}'dan büyük olmamalıdır",
   // [Auto-translated] "Invalid input"
   invalidInputError: "Geçersiz girdi",
-  // [Auto-translated] "Numbers are not allowed."
-  textNoDigitsAllow: "Numaralara izin verilmez.",
-  // [Auto-translated] "Please complete the value to match the required format."
-  incompletePatternError: "Lütfen gerekli formata uygun değeri tamamlayın.",
+  // "Numbers are not allowed."
+  textNoDigitsAllow: "Rakam kullanılamaz.",
+  // "Please complete the value to match the required format."
+  incompletePatternError: "Lütfen değeri gerekli formata uygun şekilde tamamlayın.",
   // "Please enter at least {0} character(s)."
   textMinLength: "Lütfen en az {0} karakter girin.",
   // "Please enter no more than {0} character(s)."
   textMaxLength: "Lütfen en fazla {0} karakter girin.",
   // "Please enter at least {0} and no more than {1} characters."
-  textMinMaxLength: "Lütfen {0}’den fazla ve {1}’den az karakter girin.",
+  textMinMaxLength: "Lütfen en az {0}, en fazla {1} karakter girin.",
   // "Please fill in at least {0} row(s)."
   minRowCountError: "Lütfen en az {0} satırı doldurun.",
   // "Please select at least {0} option(s)."
@@ -163,8 +163,8 @@ export var turkishSurveyStrings = {
   urlGetChoicesError: "İstek boş veri döndürdü veya 'path' özelliği yanlış",
   // "The file size should not exceed {0}."
   exceedMaxSize: "Dosya boyutu {0} değerini geçemez.",
-  // [Auto-translated] "Bytes, KB, MB, GB, TB"
-  fileSizeUnits: "Baytlar, KB, MB, GB, TB",
+  // "Bytes, KB, MB, GB, TB"
+  fileSizeUnits: "Bayt, KB, MB, GB, TB",
   // [Auto-translated] "The maximum number of files you can upload is {0}."
   exceedMaxFiles: "Yükleyebileceğiniz maksimum dosya sayısı {0}.",
   // [Auto-translated] "Files cannot be uploaded. Please add a handler for the 'onUploadFiles' event."
@@ -193,8 +193,8 @@ export var turkishSurveyStrings = {
   addRow: "Satır Ekle",
   // "Remove"
   removeRow: "Kaldır",
-  // [Auto-translated] "Move row {0}"
-  moveRowAriaLabel: "Sıra {0}",
+  // "Move row {0}"
+  moveRowAriaLabel: "{0}. satırı taşı",
   // "There are no rows."
   noRowsText: "Satır yok.",
   // [Auto-translated] "Row {rowIndex}"
@@ -211,8 +211,8 @@ export var turkishSurveyStrings = {
   hideDetails: "Detayları Gizle",
   // "item"
   choices_Item: "öğe",
-  // [Auto-translated] "Choice option"
-  choices_Choice: "Seçim seçeneği",
+  // "Choice option"
+  choices_Choice: "Seçenek",
   // "Column"
   matrix_column: "Sütun",
   // "Row"
@@ -245,8 +245,8 @@ export var turkishSurveyStrings = {
   timerLimitSurvey: "Toplamda {0}/{1} harcadınız.",
   // "Clear"
   clearCaption: "Temizle",
-  // [Auto-translated] "Select"
-  selectCaption: "Seçmek",
+  // "Select"
+  selectCaption: "Seç",
   // "Sign here"
   signaturePlaceHolder: "Burayı imzalayın",
   // [Auto-translated] "No signature"
@@ -257,8 +257,8 @@ export var turkishSurveyStrings = {
   takePhotoCaption: "Fotoğraf Çekin",
   // [Auto-translated] "Click the button below to take a photo using the camera."
   photoPlaceholder: "Kamerayı kullanarak fotoğraf çekmek için aşağıdaki düğmeyi tıklayın.",
-  // [Auto-translated] "Drag and drop or select a file to upload or take a photo using the camera."
-  fileOrPhotoPlaceholder: "Kamerayı kullanarak fotoğraf yüklemek veya fotoğraf çekmek için bir dosyayı sürükleyip bırakın veya seçin.",
+  // "Drag and drop or select a file to upload or take a photo using the camera."
+  fileOrPhotoPlaceholder: "Yüklemek için bir dosyayı sürükleyip bırakın veya seçin ya da kamerayı kullanarak fotoğraf çekin.",
   // [Auto-translated] "Replace file"
   replaceFileCaption: "Dosyayı değiştir",
   // "Remove this file"
@@ -283,10 +283,10 @@ export var turkishSurveyStrings = {
   filterStringPlaceholder: "Aramak için yazın...",
   // "No data to display"
   emptyMessage: "Görüntülenecek veri yok",
-  // [Auto-translated] "Loading..."
-  loadingPage: "Yükleme...",
-  // [Auto-translated] "Loading..."
-  loadingData: "Yükleme...",
+  // "Loading..."
+  loadingPage: "Yükleniyor...",
+  // "Loading..."
+  loadingData: "Yükleniyor...",
   // "No entries yet.\nClick the button below to add a new entry."
   noEntriesText: "Henüz giriş yok.\nYeni bir giriş eklemek için aşağıdaki düğmeyi tıklayın.",
   // "No entries"
@@ -301,8 +301,8 @@ export var turkishSurveyStrings = {
   selectToRankEmptyRankedAreaText: "Tüm seçenekler sıralanmıştır",
   // "Drag choices here to rank them"
   selectToRankEmptyUnrankedAreaText: "Seçimleri sıralamak için buraya sürükleyip bırakın",
-  // [Auto-translated] "Rank for {0}"
-  rankDropdownAriaLabel: "{0} için rütbe",
+  // "Rank for {0}"
+  rankDropdownAriaLabel: "{0} için sıralama",
   // [Auto-translated] "OK"
   ok: "TAMAM",
   // [Auto-translated] "Cancel"
@@ -319,14 +319,14 @@ export var turkishSurveyStrings = {
   conditionOperatorEmpty: "Boş",
   // [Auto-translated] "Not empty"
   conditionOperatorNotempty: "Boş değil",
-  // [Auto-translated] "Equals"
-  conditionOperatorEqual: "eşit",
+  // "Equals"
+  conditionOperatorEqual: "Eşittir",
   // [Auto-translated] "Does not equal"
   conditionOperatorNotequal: "Eşit değildir",
-  // [Auto-translated] "Contains"
-  conditionOperatorContains: "İçeriği",
-  // [Auto-translated] "Does not contain"
-  conditionOperatorNotcontains: "İçerisin",
+  // "Contains"
+  conditionOperatorContains: "İçerir",
+  // "Does not contain"
+  conditionOperatorNotcontains: "İçermez",
   // [Auto-translated] "Any of"
   conditionOperatorAnyof: "Herhangi biri",
   // [Auto-translated] "None of"
@@ -335,8 +335,8 @@ export var turkishSurveyStrings = {
   conditionOperatorAllof: "Hepsi",
   // [Auto-translated] "Greater than"
   conditionOperatorGreater: "Büyüktür",
-  // [Auto-translated] "Less than"
-  conditionOperatorLess: "Altından daha az",
+  // "Less than"
+  conditionOperatorLess: "Küçüktür",
   // [Auto-translated] "Greater than or equal to"
   conditionOperatorGreaterorequal: "Büyük veya eşit",
   // [Auto-translated] "Less than or equal to"
@@ -351,8 +351,8 @@ export var turkishSurveyStrings = {
   filterSearchLabel: "Ara",
   // [Auto-translated] "Condition for {0}"
   filterConditionLabel: "{0} için koşul",
-  // [Auto-translated] "Search by {0}"
-  filterSearchPlaceholder: "Ara {0}",
+  // "Search by {0}"
+  filterSearchPlaceholder: "{0} alanında ara",
   // [Auto-translated] "{0} or {1}"
   filterSearchFieldsOr: "{0} veya {1}",
   // [Auto-translated] "{0}, or {1}"
@@ -363,20 +363,20 @@ export var turkishSurveyStrings = {
   filterShowLess: "Daha Az Göster",
   // [Auto-translated] "Clear All"
   filterClearAll: "Tümünü Temizle",
-  // [Auto-translated] "Clear {0}"
-  filterClearChip: "Temiz {0}",
+  // "Clear {0}"
+  filterClearChip: "{0} filtresini temizle",
   // [Auto-translated] "Filter Presets"
   filterPreset: "Filtre Ön Ayarları",
-  // [Auto-translated] "Save as..."
-  filterSaveAs: "Kaydet...",
+  // "Save as..."
+  filterSaveAs: "Farklı kaydet...",
   // [Auto-translated] "Save"
   filterSaveAsSave: "Kaydet",
   // [Auto-translated] "Add \"{0}\"..."
   filterAddCustomValue: "\"{0}\" ekle...",
   // [Auto-translated] "Filter Presets"
   filterPresetsTitle: "Filtre Ön Ayarları",
-  // [Auto-translated] "Show {0} items"
-  filterShowResultsCount: "{0} öğeleri göster",
+  // "Show {0} items"
+  filterShowResultsCount: "{0} öğeyi göster",
   // [Auto-translated] "Show 1 item"
   filterShowOneResult: "1 öğeyi göster",
   // [Auto-translated] "Show results"
@@ -413,14 +413,14 @@ export var turkishSurveyStrings = {
   filterDeletePreset: "Sil",
   // [Auto-translated] "Add New..."
   filterAddPreset: "Yeni ekle...",
-  // [Auto-translated] "Edit Selected..."
-  filterEditSelected: "Seçilenleri düzenle...",
+  // "Edit Selected..."
+  filterEditSelected: "Seçileni düzenle...",
   // [Auto-translated] "{0} Expression"
   filterPresetExpression: "{0} İfadesi",
-  // [Auto-translated] "Edit..."
-  filterEditExpression: "Düzenleme...",
-  // [Auto-translated] "Search in filters and presets"
-  filterSearchInFilters: "Filtrelerde ve ön ayarlarda arama",
+  // "Edit..."
+  filterEditExpression: "Düzenle...",
+  // "Search in filters and presets"
+  filterSearchInFilters: "Filtrelerde ve ön ayarlarda ara",
   // [Auto-translated] "Nothing found, try different keywords"
   filterNothingFound: "Hiçbir şey bulunamadı, farklı anahtar kelimeler deneyin",
   // [Auto-translated] "Generate a filter with AI"
@@ -433,14 +433,14 @@ export var turkishSurveyStrings = {
   filterAiCreate: "Filtre Oluştur",
   // [Auto-translated] "Edit"
   filterAiEdit: "Düzenle",
-  // [Auto-translated] "Generating..."
-  filterAiCreating: "Üretiyor...",
-  // [Auto-translated] "Editing..."
-  filterAiEditing: "Düzenleme...",
-  // [Auto-translated] "AI could not make a filter. Try again."
-  filterAiError: "Yapay zeka filtre oluşturamadı. Tekrar dene.",
-  // [Auto-translated] "AI could not make a filter of this description."
-  filterAiEmpty: "Yapay zeka bu tanımı filtreleyemedi.",
+  // "Generating..."
+  filterAiCreating: "Oluşturuluyor...",
+  // "Editing..."
+  filterAiEditing: "Düzenleniyor...",
+  // "AI could not make a filter. Try again."
+  filterAiError: "Yapay zeka filtre oluşturamadı. Tekrar deneyin.",
+  // "AI could not make a filter of this description."
+  filterAiEmpty: "Yapay zeka bu tanıma uygun bir filtre oluşturamadı.",
   // "d" - a day placeholder symbol in a datetime input mask
   maskPlaceholderDay: "g",
   // "m" - a month placeholder symbol in a datetime input mask
@@ -459,44 +459,44 @@ export var turkishSurveyStrings = {
   maskPlaceholderTimeMarkerLower: "t",
   // "T" - an uppercase AM/PM marker placeholder symbol in a datetime input mask
   maskPlaceholderTimeMarkerUpper: "T",
-  // [Auto-translated] "to select"
-  keyboardHintSelectText: "seçmek",
-  // [Auto-translated] "to toggle"
-  keyboardHintToggleText: "Açmak",
-  // [Auto-translated] "to navigate"
-  keyboardHintNavigateText: "Navigasyon",
-  // [Auto-translated] "to continue"
-  keyboardHintContinueText: "devam etmek",
-  // [Auto-translated] "to submit"
-  keyboardHintSubmitText: "teslim olmak",
+  // "to select"
+  keyboardHintSelectText: "seçmek için",
+  // "to toggle"
+  keyboardHintToggleText: "değiştirmek için",
+  // "to navigate"
+  keyboardHintNavigateText: "gezinmek için",
+  // "to continue"
+  keyboardHintContinueText: "devam etmek için",
+  // "to submit"
+  keyboardHintSubmitText: "göndermek için",
   // [Auto-translated] "or"
   keyboardHintOrText: "veya",
-  // [Auto-translated] "for a new line"
-  keyboardHintNewLineText: "yeni bir hat için",
-  // [Auto-translated] "to next option"
-  keyboardHintNextItemText: "Sonraki seçeneğe",
-  // [Auto-translated] "to move"
-  keyboardHintMoveText: "hareket etmek",
-  // [Auto-translated] "to open"
-  keyboardHintOpenText: "açmak",
-  // [Auto-translated] "to close"
-  keyboardHintCloseText: "kapanmak",
-  // [Auto-translated] "for bold"
-  keyboardHintBoldText: "kalın için",
-  // [Auto-translated] "for italics"
-  keyboardHintItalicText: "italik için",
+  // "for a new line"
+  keyboardHintNewLineText: "yeni satır için",
+  // "to next option"
+  keyboardHintNextItemText: "sonraki seçenek için",
+  // "to move"
+  keyboardHintMoveText: "taşımak için",
+  // "to open"
+  keyboardHintOpenText: "açmak için",
+  // "to close"
+  keyboardHintCloseText: "kapatmak için",
+  // "for bold"
+  keyboardHintBoldText: "kalın yazı için",
+  // "for italics"
+  keyboardHintItalicText: "italik yazı için",
   // [Auto-translated] "for underline"
   keyboardHintUnderlineText: "altını çizmek için",
   // [Auto-translated] "Formatting"
   richTextToolbar: "Biçimlendirme",
   // [Auto-translated] "Bold"
   richTextBold: "Kalın",
-  // [Auto-translated] "Italic"
-  richTextItalic: "italik",
-  // [Auto-translated] "Underline"
-  richTextUnderline: "Altını çizmek",
-  // [Auto-translated] "Strikethrough"
-  richTextStrikethrough: "Üstü çizilme",
+  // "Italic"
+  richTextItalic: "İtalik",
+  // "Underline"
+  richTextUnderline: "Altı çizili",
+  // "Strikethrough"
+  richTextStrikethrough: "Üstü çizili",
   // [Auto-translated] "Link"
   richTextLink: "Bağlantı",
   // [Auto-translated] "Bulleted list"
@@ -515,8 +515,8 @@ export var turkishSurveyStrings = {
   richTextCopyLink: "Bağlantıyı kopyala",
   // [Auto-translated] "Edit link"
   richTextEditLink: "Bağlantıyı düzenle",
-  // [Auto-translated] "Enter a link that starts with http://, https://, or mailto:"
-  richTextLinkInvalid: "http://, https:// veya mailto ile başlayan bir bağlantı girin:"
+  // "Enter a link that starts with http://, https://, or mailto:"
+  richTextLinkInvalid: "http://, https:// veya mailto: ile başlayan bir bağlantı girin"
 };
 
 setupLocale({ localeCode: "tr", strings: turkishSurveyStrings, nativeName: "türkçe", englishName: "Turkish" });

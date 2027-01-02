@@ -1492,4 +1492,17 @@ describe("question text tests", () => {
     survey.regionalFormat.datePattern = "yyyy-mm-dd";
     expect(q1.errors[0].getText(), "min error, regional datePattern").toBe("Der Wert sollte nicht kleiner als 2026-11-02 sein");
   });
+  test("minValueExpression: today({n}) gives no limit if {n} is not a number", () => {
+    const survey = new SurveyModel({
+      elements: [
+        { type: "text", name: "n" },
+        { type: "text", name: "d", inputType: "date", minValueExpression: "today({n})" }
+      ]
+    });
+    const q = <QuestionTextModel>survey.getQuestionByName("d");
+    survey.setValue("n", "two");
+    expect(q.renderedMin, "not a number").toBeFalsy();
+    survey.setValue("n", "2");
+    expect(q.renderedMin, "a number").toBeTruthy();
+  });
 });

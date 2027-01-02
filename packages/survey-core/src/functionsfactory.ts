@@ -987,12 +987,11 @@ function today(params: any[]) {
   } else {
     res.setUTCHours(0, 0, 0, 0);
   }
-  if (Array.isArray(params) && params.length == 1) {
-    // a string offset ("1") must be added as a number, not concatenated
-    const daysToAdd = Helpers.getNumber(params[0]);
-    if (!isNaN(daysToAdd)) {
-      res.setDate(res.getDate() + daysToAdd);
-    }
+  if (Array.isArray(params) && params.length == 1 && !Helpers.isValueEmpty(params[0])) {
+    // a string offset ("1") must be added as a number, not concatenated; getNumber gives NaN for a boolean
+    const daysToAdd = typeof params[0] === "boolean" ? Number(params[0]) : Helpers.getNumber(params[0]);
+    if (isNaN(daysToAdd)) return null;
+    res.setDate(res.getDate() + daysToAdd);
   }
   return res;
 }

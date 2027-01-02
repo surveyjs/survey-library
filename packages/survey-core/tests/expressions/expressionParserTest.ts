@@ -1815,11 +1815,37 @@ describe("Expressions", () => {
     const base = new ExpressionRunner("today()").runValues({}) as Date;
     const addDays = (n: number) => { const d = new Date(base.getTime()); d.setDate(d.getDate() + n); return d.getTime(); };
     expect(new ExpressionRunner("today('1')").runValues({}).getTime(), "string literal").toBe(addDays(1));
+    expect(new ExpressionRunner("today('-3')").runValues({}).getTime(), "negative string literal").toBe(addDays(-3));
+    expect(new ExpressionRunner("today(iif({a} = 1, '2', '3'))").runValues({ a: 1 }).getTime(), "string from a function").toBe(addDays(2));
+    // "2" is converted to a number before the function is called, "02" reaches the function as a string
     expect(new ExpressionRunner("today({n})").runValues({ n: "2" }).getTime(), "string value").toBe(addDays(2));
-    expect(new ExpressionRunner("today({n})").runValues({ n: "-3" }).getTime(), "negative string value").toBe(addDays(-3));
+    expect(new ExpressionRunner("today({n})").runValues({ n: "02" }).getTime(), "string value with a leading zero").toBe(addDays(2));
     expect(new ExpressionRunner("today(1)").runValues({}).getTime(), "number").toBe(addDays(1));
     expect(new ExpressionRunner("today(0)").runValues({}).getTime(), "zero").toBe(addDays(0));
     expect(new ExpressionRunner("today()").runValues({}).getTime(), "no offset").toBe(addDays(0));
+  });
+
+  test("today(daysToAdd) returns null if the offset is not a number", () => {
+    expect(new ExpressionRunner("today('abc')").runValues({}), "string literal").toBe(null);
+    expect(new ExpressionRunner("today({n})").runValues({ n: "2 days" }), "string value").toBe(null);
+    expect(new ExpressionRunner("{d} >= today({n})").runValues({ d: "2099-01-01", n: "two" }), "comparison").toBe(false);
+  });
+
+  test("today(daysToAdd) returns today if the offset is empty", () => {
+    const today = (new ExpressionRunner("today()").runValues({}) as Date).getTime();
+    expect(new ExpressionRunner("today({n})").runValues({}).getTime(), "no value").toBe(today);
+    expect(new ExpressionRunner("today({n})").runValues({ n: null }).getTime(), "null").toBe(today);
+    expect(new ExpressionRunner("today({n})").runValues({ n: "" }).getTime(), "empty string").toBe(today);
+    expect(new ExpressionRunner("today('')").runValues({}).getTime(), "empty string literal").toBe(today);
+  });
+
+  test("today(daysToAdd) adds a day for a true offset", () => {
+    const today = new ExpressionRunner("today()").runValues({}) as Date;
+    const tomorrow = new Date(today.getTime());
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(new ExpressionRunner("today({n})").runValues({ n: true }).getTime(), "true").toBe(tomorrow.getTime());
+    expect(new ExpressionRunner("today(5 > 3)").runValues({}).getTime(), "comparison").toBe(tomorrow.getTime());
+    expect(new ExpressionRunner("today({n})").runValues({ n: false }).getTime(), "false").toBe(today.getTime());
   });
 
   test("year, month, day, weekday", () => {

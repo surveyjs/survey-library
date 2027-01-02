@@ -37,9 +37,11 @@ import { AnimationGroup, IAnimationGroupConsumer } from "./utils/animation";
 import { DomWindowHelper } from "./global_variables_utils";
 import { getScrollBehavior } from "./utils/reduced-motion";
 import { PanelLayoutColumnModel } from "./panel-layout-column";
-import { ValidationContext, IVerifyDataContext } from "./question";
+import { makeNameValid, ValidationContext, IVerifyDataContext } from "./question";
 import { Scope } from "./utils/scope";
 import { ValueNameIndex } from "./data/value-name-index";
+import { withChoiceQuestions } from "./data/data-questions";
+import { AnswerGroup, canHoldAnswerGroup, getAnswerGroup } from "./data/answer-group";
 
 class LazyRowsObserver {
   private observer: IntersectionObserver;
@@ -514,10 +516,50 @@ export class PanelModelBase extends SurveyElement<Question>
         this.resetHasTextInTitle();
       }
       if (this.isDesignMode)this.onVisibleChanged();
-      for (var i = 0; i < this.elements.length; i++) {
-        this.elements[i].setSurveyImpl(value, isLight);
-      }
+      this.setElementsSurveyImpl(value, isLight);
     });
+  }
+  // Stores the answers of the panel or page in one object, under its valueName or name. A change doesn't move the
+  // stored answers: the questions read the new place.
+  public get dataScopeEnabled(): boolean { return this.getPropertyValue("dataScopeEnabled"); }
+  public set dataScopeEnabled(val: boolean) {
+    if (val === this.dataScopeEnabled) return;
+    this.setPropertyValue("dataScopeEnabled", val);
+    if (!this.surveyImpl) return;
+    this.onAnswerGroupChanged();
+    this.setElementsSurveyImpl(this.surveyImpl);
+  }
+  // The key of the object. Ignored while dataScopeEnabled is off.
+  public get valueName(): string { return this.getPropertyValue("valueName", ""); }
+  public set valueName(val: string) {
+    this.setPropertyValue("valueName", val);
+    this.onAnswerGroupChanged();
+    this.answerGroup?.pushData();
+  }
+  protected onNameChanged(oldValue: string): void {
+    super.onNameChanged(oldValue);
+    this.answerGroup?.pushData();
+  }
+  private onAnswerGroupChanged(): void {
+    this.markQuestionListDirty();
+    this.notifySurveyOnRenamed();
+  }
+  public getValueName(): string { return this.dataScopeEnabled && this.valueName || this.name; }
+  // Exists while dataScopeEnabled is on, except in a record and in a composite: their questions stay flat
+  public get answerGroup(): AnswerGroup { return this.answerGroupValue; }
+  private answerGroupValue: AnswerGroup;
+  private updateAnswerGroup(impl: ISurveyImpl): void {
+    const hasGroup = this.dataScopeEnabled && canHoldAnswerGroup(impl.getSurveyData());
+    this.answerGroupValue = hasGroup ? this.answerGroupValue || new AnswerGroup(this) : undefined;
+    if (hasGroup)this.answerGroupValue.impl = impl;
+  }
+  // The elements are attached to the group when there is one. A detached panel keeps its group.
+  private setElementsSurveyImpl(impl: ISurveyImpl, isLight?: boolean): void {
+    if (!!impl)this.updateAnswerGroup(impl);
+    const elementsImpl = !!impl && this.answerGroup || impl;
+    for (let i = 0; i < this.elements.length; i++) {
+      this.elements[i].setSurveyImpl(elementsImpl, isLight);
+    }
   }
   endLoadingFromJson(): void {
     super.endLoadingFromJson();
@@ -869,9 +911,14 @@ export class PanelModelBase extends SurveyElement<Question>
   public getQuestionByName(name: string): Question {
     var questions = this.questions;
     for (var i = 0; i < questions.length; i++) {
-      if (questions[i].name == name) return questions[i];
+      if (questions[i].name == name && this.isOwnName(questions[i])) return questions[i];
     }
     return null;
+  }
+  // The names of a group inside the panel are found by that group only
+  private isOwnName(question: Question): boolean {
+    const group = getAnswerGroup(question.data);
+    return !group || group === (this.answerGroup || this.data);
   }
   /**
    * Returns a survey element with a specified `name`. This method can find survey elements within nested panels.
@@ -886,6 +933,7 @@ export class PanelModelBase extends SurveyElement<Question>
       const pnls = el.getPanels();
       if (Array.isArray(pnls)) {
         for (let j = 0; j < pnls.length; j ++) {
+          if (!!(<PanelModelBase>pnls[j]).answerGroup) continue;
           const res = (<PanelModelBase>pnls[j]).getElementByName(name);
           if (!!res) return res;
         }
@@ -900,7 +948,7 @@ export class PanelModelBase extends SurveyElement<Question>
   public getQuestionsByValueName(valueName: string, caseInsensitive: boolean = false): Array<Question> {
     // `questions` is a new array after any change of the list or of a question's name or value name.
     if (this.valueNameIndex?.questions !== this.questions) {
-      this.valueNameIndex = new ValueNameIndex(this.questions);
+      this.valueNameIndex = new ValueNameIndex(this.questions, withChoiceQuestions(this.questions).filter(q => this.isOwnName(q)));
     }
     return this.valueNameIndex.get(valueName, caseInsensitive);
   }
@@ -943,7 +991,7 @@ export class PanelModelBase extends SurveyElement<Question>
           var valueName = q.getValueName();
           data[valueName] = q.getStructuredValue(level - 1);
           if (!!this.data) {
-            var comment = this.data.getComment(valueName);
+            var comment = (q.data || this.data).getComment(valueName);
             if (!!comment) {
               data[Helpers.getCommentKey(valueName)] = comment;
             }
@@ -980,7 +1028,7 @@ export class PanelModelBase extends SurveyElement<Question>
     var questions = this.questions;
     for (var i = 0; i < questions.length; i++) {
       var q = questions[i];
-      var comment = this.data.getComment(q.getValueName());
+      var comment = (q.data || this.data).getComment(q.getValueName());
       if (!!comment) {
         (<any>comments)[q.getValueName()] = comment;
       }
@@ -1013,6 +1061,7 @@ export class PanelModelBase extends SurveyElement<Question>
   }
   public markQuestionListDirty(): void {
     this.isQuestionsReady = false;
+    this.answerGroup?.markQuestionListDirty();
     if (this.parent)this.parent.markQuestionListDirty();
   }
   /**
@@ -1683,7 +1732,7 @@ export class PanelModelBase extends SurveyElement<Question>
     const survey = this.survey;
     const fireNotification = this.canFireAddRemoveNotifications(element);
     if (!!this.surveyImpl) {
-      element.setSurveyImpl(this.surveyImpl);
+      element.setSurveyImpl(this.answerGroup || this.surveyImpl);
     }
     element.parent = this;
     this.markQuestionListDirty();
@@ -2215,6 +2264,7 @@ export class PanelModelBase extends SurveyElement<Question>
     }
   }
   checkBindings(valueName: string, value: any) {
+    if (!!this.answerGroup) return;
     var els = this.elements;
     for (var i = 0; i < els.length; i++) {
       (<Base>(<any>els[i])).checkBindings(valueName, value);
@@ -2792,7 +2842,9 @@ Serializer.addClass(
       default: "default",
       choices: ["default", "initial", "random"],
     },
-    { name: "questionErrorLocation", default: "default", choices: ["default", "top", "bottom"] }
+    { name: "questionErrorLocation", default: "default", choices: ["default", "top", "bottom"] },
+    { name: "dataScopeEnabled:boolean", visible: false },
+    { name: "valueName", visible: false, onSettingValue: (obj: any, val: any): any => makeNameValid(val) }
   ],
   function () {
     return new PanelModelBase();

@@ -35,6 +35,7 @@ import { focusElement } from "./utils/focus-utils";
 import { cleanHtmlElementAfterAnimation, followVerticalAnimationHeight, prepareElementForVerticalAnimation } from "./utils/animation-dom";
 import { DomDocumentHelper, DomWindowHelper } from "./global_variables_utils";
 import { PanelModel } from "./panel";
+import { getAnswerGroup } from "./data/answer-group";
 import { IObjectValueContext, IValueGetterContext } from "./conditions/conditionProcessValue";
 import { ItemValue } from "./itemvalue";
 
@@ -541,6 +542,7 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
   }
 
   public setSurveyImpl(value: ISurveyImpl, isLight?: boolean): void {
+    const prevGroup = getAnswerGroup(this.data);
     this.surveyImplValue = value;
     if (!this.surveyImplValue) {
       this.setSurveyCore(null);
@@ -549,6 +551,8 @@ export class SurveyElement<E = any> extends SurveyElementCore implements ISurvey
     } else {
       this.surveyDataValue = this.surveyImplValue.getSurveyData();
       this.setSurveyCore(this.surveyImplValue.getSurvey());
+      // The survey finds an element by name only outside of groups
+      if (getAnswerGroup(this.data) !== prevGroup)this.notifySurveyOnRenamed();
       this.textProcessorValue = this.createTextProcessor();
       this.onSetData();
     }

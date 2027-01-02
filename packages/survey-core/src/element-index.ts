@@ -1,6 +1,7 @@
 import type { ISurveyElement } from "./base-interfaces";
 import type { HashTable } from "./helpers";
 import { PageModel } from "./page";
+import { AnswerGroup, getAnswerGroup } from "./data/answer-group";
 import type { PanelModelBase } from "./panel";
 import type { Question } from "./question";
 
@@ -90,10 +91,15 @@ export class ElementIndex {
   public getAllByValueName(valueName: string, kind: ElementKind, caseInsensitive?: boolean): Array<any> {
     return this.valueNames.get(valueName, kind, caseInsensitive);
   }
-  // Panels and pages have no value name yet: they are held under their name
+  public getGroups(valueName: string): Array<AnswerGroup> {
+    const kinds: Array<ElementKind> = ["page", "panel"];
+    return [].concat(...kinds.map(kind => this.valueNames.get(valueName, kind) || [])).map(el => el.answerGroup).filter(group => !!group);
+  }
+  // A group (AnswerGroup) finds the elements inside it: here they have no key, so no name finds them
   private set(el: ISurveyElement): void {
-    this.names.set(el, el.name);
-    this.valueNames.set(el, el.isQuestion ? (<Question>el).getValueName() : el.name);
+    const isGrouped = !!getAnswerGroup((<Question | PanelModelBase><any>el).data);
+    this.names.set(el, isGrouped ? "" : el.name);
+    this.valueNames.set(el, isGrouped ? "" : (<Question | PanelModelBase><any>el).getValueName());
   }
   private getChildren(el: ISurveyElement): Array<ISurveyElement> {
     return el.isQuestion ? (<Question>el).getChoiceElements() : (<PanelModelBase><any>el).elements;
